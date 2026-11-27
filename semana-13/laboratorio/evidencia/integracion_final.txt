@@ -1,7 +1,0 @@
-procesador-1  | [14:54:24] [8b5a3d] esperando en 'operaciones', prefetch=1, auto_ack=False
-procesador-1  | [14:54:25] [8b5a3d] recibido id=032f838f-e150-4282-9b31-2793ca7161f3 op=ENVIAR
-procesador-2  | [14:54:24] [df5b62] esperando en 'operaciones', prefetch=1, auto_ack=False
-procesador-1  | [14:54:25] [8b5a3d] procesando id=032f838f-e150-4282-9b31-2793ca7161f3 ...
-procesador-1  | [14:54:25] [8b5a3d] aplicado id=032f838f-e150-4282-9b31-2793ca7161f3 -> {'duplicado': False, 'resultado': {'destino': 's13_8db7d053', 'pendientes': 1}}
-procesador-1  | [14:54:25] [8b5a3d] terminado id=032f838f-e150-4282-9b31-2793ca7161f3
-procesador-2  | [14:54:28] [df5b62] descartado sin reintentar: operación desconocida
