@@ -28,3 +28,48 @@ reintentan escrituras automáticamente en S12. Los borradores abandonados necesi
 Pendientes administrativos: aprobación docente, validación de responsables y publicación
 de la entrega en el repositorio remoto. Esta entrada no certifica asistencia ni aprobación.
 
+
+## Entrada 2, semana 13 (27-11-2026)
+
+**Integrantes del equipo:** Diego Jaune y Sebastián Asencio.
+Ejecución técnica asistida; esta entrada no certifica asistencia presencial.
+
+**Trabajo realizado:** ejecutadas las demos originales de persistencia y reparto
+sin modificar su código. Integración de RabbitMQ sobre la base Pyro5 de S12 en
+`semana-13/laboratorio/`. El cliente y las conversaciones publican envíos; los
+procesadores sin estado llaman al servidor real. Se completaron observaciones,
+CSV, SVG, análisis con experimento propio y `topologia_colas.drawio`.
+
+**Decisiones:** cola durable y mensajes persistentes según la demo A; prefetch=1
+según la demo B (16,0 frente a 8,5 s); confirmación de publicación y ACK manual
+al terminar. UUID por envío y deduplicación atómica en el servidor para tolerar
+una reentrega después de aplicar. Dos procesadores para el chat; los workers de
+primos se ejecutan aparte, solo durante la medición.
+
+**Resultados:** 20/20 mensajes tras reiniciar el broker; 12/12 con ACK manual y
+caída de consumidor; 8/12 con AUTO_ACK=1 (cuatro perdidos). Caída después de aplicar
+y antes de confirmar: reentrega reconocida y una sola copia en el buzón.
+Conversación remota (confirmar/cancelar/referencia inválida) y descarte de una
+operación desconocida verificados. Se restauraron AUTO_ACK=0 y pausas de prueba=0.
+
+**Mediciones:** 1/2/3/4 workers: 28,205 / 16,720 / 15,268 / 12,365 s;
+N=5.000.000 y 40 trozos, todos con ok=True. Cuatro workers y 8 trozos: 12,838 s,
+ok=True. Docker informó 8 CPU. Evidencias y comandos reproducibles en
+`semana-13/laboratorio/evidencia/` y `pruebas_semana13.py`.
+
+**Alcance de esta entrega:** el estado sigue en el servidor en memoria, como S12,
+para cumplir la integración solicitada sin adelantar otros hitos. La separación
+de Buzon, SQLite, deduplicación durable y coordinación distribuida descritas en
+ALCANCE.md continúan como propuesta del integrador; no se dan por implementadas.
+No hay garantía de conservación del buzón si se reinicia el servidor, aunque
+RabbitMQ conserva sus mensajes pendientes. La prueba de falla cubre consumidores.
+
+**Entrega:** archivos preparados localmente el 27-11-2026, posterior al plazo
+original del 26-11 a las 18:00. No se atribuye esta ejecución al día de clase.
+Aprobación docente y publicación remota no certificadas por esta entrada.
+
+**Cierre de ejecución:** pruebas y mediciones finalizadas; colas sin mensajes
+pendientes ni sin confirmar. Se ejecutó la limpieza del laboratorio con
+`docker compose --profile medicion down -v`, retirando los contenedores y el
+volumen de pruebas creados en esta ejecución. CSV, SVG y evidencias permanecen
+en el repositorio. Publicación mediante commit/push pendiente.

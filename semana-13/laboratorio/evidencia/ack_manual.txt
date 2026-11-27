@@ -1,0 +1,53 @@
+procesador-1  | [14:53:05] [7146e0] esperando en 'operaciones', prefetch=1, auto_ack=False
+procesador-1  | [14:53:08] [7146e0] recibido id=08e03219-445b-45f9-af2a-1237524ce0c3 op=ENVIAR
+procesador-3  | [14:53:05] [073e7e] esperando en 'operaciones', prefetch=1, auto_ack=False
+procesador-3  | [14:53:08] [073e7e] recibido id=8d80cb79-d558-4e55-9d71-4ee361a97eab op=ENVIAR
+procesador-3  | [14:53:08] [073e7e] procesando id=8d80cb79-d558-4e55-9d71-4ee361a97eab ...
+procesador-3  | [14:53:11] [073e7e] aplicado id=8d80cb79-d558-4e55-9d71-4ee361a97eab -> {'duplicado': False, 'resultado': {'destino': 's13_8db7d053', 'pendientes': 2}}
+procesador-3  | [14:53:11] [073e7e] terminado id=8d80cb79-d558-4e55-9d71-4ee361a97eab
+procesador-3  | [14:53:11] [073e7e] recibido id=95aa6e10-852f-45ea-8777-4d6fde8d5fe2 op=ENVIAR
+procesador-3  | [14:53:11] [073e7e] procesando id=95aa6e10-852f-45ea-8777-4d6fde8d5fe2 ...
+procesador-3  | [14:53:14] [073e7e] aplicado id=95aa6e10-852f-45ea-8777-4d6fde8d5fe2 -> {'duplicado': False, 'resultado': {'destino': 's13_8db7d053', 'pendientes': 4}}
+procesador-3  | [14:53:14] [073e7e] terminado id=95aa6e10-852f-45ea-8777-4d6fde8d5fe2
+procesador-3  | [14:53:14] [073e7e] recibido id=b24cfd6b-90eb-4da8-b637-df832fb244ab op=ENVIAR
+procesador-2  | [14:53:05] [ba42b7] esperando en 'operaciones', prefetch=1, auto_ack=False
+procesador-3  | [14:53:14] [073e7e] procesando id=b24cfd6b-90eb-4da8-b637-df832fb244ab ...
+procesador-3  | [14:53:17] [073e7e] aplicado id=b24cfd6b-90eb-4da8-b637-df832fb244ab -> {'duplicado': False, 'resultado': {'destino': 's13_8db7d053', 'pendientes': 6}}
+procesador-3  | [14:53:17] [073e7e] terminado id=b24cfd6b-90eb-4da8-b637-df832fb244ab
+procesador-3  | [14:53:17] [073e7e] recibido id=de17512e-51b9-4787-99ba-12a34712fce6 op=ENVIAR
+procesador-3  | [14:53:17] [073e7e] procesando id=de17512e-51b9-4787-99ba-12a34712fce6 ...
+procesador-1  | [14:53:08] [7146e0] procesando id=08e03219-445b-45f9-af2a-1237524ce0c3 ...
+procesador-3  | [14:53:20] [073e7e] aplicado id=de17512e-51b9-4787-99ba-12a34712fce6 -> {'duplicado': False, 'resultado': {'destino': 's13_8db7d053', 'pendientes': 8}}
+procesador-2  | [14:53:08] [ba42b7] recibido id=eb6c0a76-eb45-42a2-9a4b-9e68ba91eb89 op=ENVIAR
+procesador-2  | [14:53:08] [ba42b7] procesando id=eb6c0a76-eb45-42a2-9a4b-9e68ba91eb89 ...
+procesador-3  | [14:53:20] [073e7e] terminado id=de17512e-51b9-4787-99ba-12a34712fce6
+procesador-3  | [14:53:20] [073e7e] recibido id=639549fd-86fb-4056-89c6-498e6a1c78fb op=ENVIAR
+procesador-3  | [14:53:20] [073e7e] procesando id=639549fd-86fb-4056-89c6-498e6a1c78fb ...
+procesador-2  | [14:53:11] [ba42b7] aplicado id=eb6c0a76-eb45-42a2-9a4b-9e68ba91eb89 -> {'duplicado': False, 'resultado': {'destino': 's13_8db7d053', 'pendientes': 1}}
+procesador-3  | [14:53:23] [073e7e] aplicado id=639549fd-86fb-4056-89c6-498e6a1c78fb -> {'duplicado': False, 'resultado': {'destino': 's13_8db7d053', 'pendientes': 10}}
+procesador-2  | [14:53:11] [ba42b7] terminado id=eb6c0a76-eb45-42a2-9a4b-9e68ba91eb89
+procesador-3  | [14:53:23] [073e7e] terminado id=639549fd-86fb-4056-89c6-498e6a1c78fb
+procesador-3  | [14:53:23] [073e7e] recibido id=3ebbfbba-7c3f-44b1-8399-c0e075e87b89 op=ENVIAR
+procesador-3  | [14:53:23] [073e7e] procesando id=3ebbfbba-7c3f-44b1-8399-c0e075e87b89 ...
+procesador-3  | [14:53:26] [073e7e] aplicado id=3ebbfbba-7c3f-44b1-8399-c0e075e87b89 -> {'duplicado': False, 'resultado': {'destino': 's13_8db7d053', 'pendientes': 11}}
+procesador-3  | [14:53:26] [073e7e] terminado id=3ebbfbba-7c3f-44b1-8399-c0e075e87b89
+procesador-2  | [14:53:11] [ba42b7] recibido id=08e03219-445b-45f9-af2a-1237524ce0c3 op=ENVIAR (REENTREGADO)
+procesador-2  | [14:53:11] [ba42b7] procesando id=08e03219-445b-45f9-af2a-1237524ce0c3 ...
+procesador-2  | [14:53:14] [ba42b7] aplicado id=08e03219-445b-45f9-af2a-1237524ce0c3 -> {'duplicado': False, 'resultado': {'destino': 's13_8db7d053', 'pendientes': 3}}
+procesador-2  | [14:53:14] [ba42b7] terminado id=08e03219-445b-45f9-af2a-1237524ce0c3
+procesador-2  | [14:53:14] [ba42b7] recibido id=1ea1f150-472d-4b3a-b927-2c7f8dbfd42a op=ENVIAR
+procesador-2  | [14:53:14] [ba42b7] procesando id=1ea1f150-472d-4b3a-b927-2c7f8dbfd42a ...
+procesador-2  | [14:53:17] [ba42b7] aplicado id=1ea1f150-472d-4b3a-b927-2c7f8dbfd42a -> {'duplicado': False, 'resultado': {'destino': 's13_8db7d053', 'pendientes': 5}}
+procesador-2  | [14:53:17] [ba42b7] terminado id=1ea1f150-472d-4b3a-b927-2c7f8dbfd42a
+procesador-2  | [14:53:17] [ba42b7] recibido id=10d5bbcf-0656-445e-a9bc-d1ca999be109 op=ENVIAR
+procesador-2  | [14:53:17] [ba42b7] procesando id=10d5bbcf-0656-445e-a9bc-d1ca999be109 ...
+procesador-2  | [14:53:20] [ba42b7] aplicado id=10d5bbcf-0656-445e-a9bc-d1ca999be109 -> {'duplicado': False, 'resultado': {'destino': 's13_8db7d053', 'pendientes': 7}}
+procesador-2  | [14:53:20] [ba42b7] terminado id=10d5bbcf-0656-445e-a9bc-d1ca999be109
+procesador-2  | [14:53:20] [ba42b7] recibido id=df69ddea-2e5c-4478-8a26-e257408b7329 op=ENVIAR
+procesador-2  | [14:53:20] [ba42b7] procesando id=df69ddea-2e5c-4478-8a26-e257408b7329 ...
+procesador-2  | [14:53:23] [ba42b7] aplicado id=df69ddea-2e5c-4478-8a26-e257408b7329 -> {'duplicado': False, 'resultado': {'destino': 's13_8db7d053', 'pendientes': 9}}
+procesador-2  | [14:53:23] [ba42b7] terminado id=df69ddea-2e5c-4478-8a26-e257408b7329
+procesador-2  | [14:53:23] [ba42b7] recibido id=c5b627ab-013d-4c16-a687-a970af77d8cf op=ENVIAR
+procesador-2  | [14:53:23] [ba42b7] procesando id=c5b627ab-013d-4c16-a687-a970af77d8cf ...
+procesador-2  | [14:53:26] [ba42b7] aplicado id=c5b627ab-013d-4c16-a687-a970af77d8cf -> {'duplicado': False, 'resultado': {'destino': 's13_8db7d053', 'pendientes': 12}}
+procesador-2  | [14:53:26] [ba42b7] terminado id=c5b627ab-013d-4c16-a687-a970af77d8cf

@@ -1,0 +1,26 @@
+<mxfile host="app.diagrams.net">
+  <diagram id="colas-s13" name="Mensajería - Semana 13">
+    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" page="1" pageScale="1" pageWidth="1169" pageHeight="827">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="titulo" value="Mensajería instantánea · SD-Jaune-Asencio · Semana 13" style="text;html=1;fontSize=22;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="40" y="30" width="1080" height="40" as="geometry"/></mxCell>
+        <mxCell id="cliente" value="Cliente CLI&#xa;enviar / conversación&#xa;usuarios / registrar / leer" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1"><mxGeometry x="50" y="280" width="180" height="100" as="geometry"/></mxCell>
+        <mxCell id="servidor" value="Servidor Pyro5 :9100&#xa;Directorio + Conversacion&#xa;Estado y deduplicación EN MEMORIA&#xa;Único dueño de los buzones" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1"><mxGeometry x="350" y="270" width="260" height="120" as="geometry"/></mxCell>
+        <mxCell id="nombres" value="Nombres Pyro5 :9090&#xa;sd.jaune-asencio.directorio" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="1"><mxGeometry x="350" y="100" width="260" height="70" as="geometry"/></mxCell>
+        <mxCell id="broker" value="RabbitMQ :5672&#xa;Cola durable: operaciones&#xa;Mensajes persistentes&#xa;Volumen rabbitmq_datos" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1"><mxGeometry x="760" y="270" width="230" height="120" as="geometry"/></mxCell>
+        <mxCell id="p1" value="Procesador 1&#xa;Sin estado · prefetch=1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1"><mxGeometry x="640" y="520" width="210" height="80" as="geometry"/></mxCell>
+        <mxCell id="p2" value="Procesador 2&#xa;Sin estado · prefetch=1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1"><mxGeometry x="900" y="520" width="210" height="80" as="geometry"/></mxCell>
+        <mxCell id="cli-ser" value="Pyro5/TCP&#xa;aceptado ≠ entregado" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;" edge="1" parent="1" source="cliente" target="servidor"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="cli-ns" value="Pyro5/TCP: resolver" style="edgeStyle=orthogonalEdgeStyle;dashed=1;html=1;endArrow=classic;" edge="1" parent="1" source="cliente" target="nombres"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="ser-ns" value="Pyro5/TCP: registrar" style="edgeStyle=orthogonalEdgeStyle;dashed=1;html=1;endArrow=classic;" edge="1" parent="1" source="servidor" target="nombres"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="ser-cola" value="AMQP/TCP&#xa;JSON + publisher confirm" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;" edge="1" parent="1" source="servidor" target="broker"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="cola-p1" value="AMQP/TCP&#xa;entrega / ACK manual" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;startArrow=classic;" edge="1" parent="1" source="broker" target="p1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="cola-p2" value="AMQP/TCP&#xa;entrega / ACK manual" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;startArrow=classic;" edge="1" parent="1" source="broker" target="p2"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="p1-ser" value="Pyro5/TCP&#xa;procesar_operacion(id, op, args)" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;exitX=0;exitY=0.5;entryX=0.4;entryY=1;" edge="1" parent="1" source="p1" target="servidor"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="p2-ser" value="Pyro5/TCP: aplicar sin reenviar a la cola" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;exitX=0.5;exitY=1;entryX=0.1;entryY=1;" edge="1" parent="1" source="p2" target="servidor"><mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="1005" y="650"/><mxPoint x="376" y="650"/></Array></mxGeometry></mxCell>
+        <mxCell id="nota" value="Los dos procesadores resuelven el servidor mediante Nombres (Pyro5/TCP :9090).&#xa;ACK solo después de aplicar. Una reentrega con el mismo UUID devuelve el resultado previo.&#xa;S13 conserva el estado volátil de S12: reiniciar el servidor pierde buzones y deduplicación.&#xa;La medición de primos usa colas separadas y no forma parte del flujo del chat." style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=13;" vertex="1" parent="1"><mxGeometry x="50" y="700" width="1060" height="100" as="geometry"/></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

@@ -25,7 +25,8 @@ COLA_TAREAS = nombre_cola("tareas_primos")
 COLA_RESULTADOS = nombre_cola("resultados_primos")
 N = int(os.environ.get("N", "5000000"))
 TROZOS = int(os.environ.get("TROZOS", "40"))
-ARCHIVO = os.path.join(os.path.dirname(os.path.abspath(__file__)), "mediciones", "mediciones.csv")
+ARCHIVO = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                      os.environ.get("ARCHIVO_MEDICIONES", "mediciones/mediciones.csv"))
 
 
 def criba(n):

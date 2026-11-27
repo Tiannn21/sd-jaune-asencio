@@ -1,122 +1,121 @@
-# Semana 13, Guía de laboratorio N°5. Colas de mensajes y master-worker
+# Semana 13: colas de mensajes y master-worker
 
-Viernes 20-11-2026. Parten del estado de su carpeta `semana12/`. No se parte de cero.
-Todos los comandos funcionan igual en PowerShell, bash y zsh.
+Equipo SD-Jaune-Asencio: Diego Jaune y Sebastián Asencio.
 
-## 0. Preparación (antes de empezar)
+Continuación de `semana-12/laboratorio`, con el material de `semana-13/demo`.
+Esta carpeta es la entrega ejecutable; `demo/` conserva los ejemplos originales.
 
-1. Copien `semana12/` como `semana13/` y entren a la carpeta.
-2. Copien dentro de `semana13/` todos los archivos de esta carpeta `laboratorio/`
-   (`cola.py`, `publicador.py`, `procesador.py`, `worker.py`, `master.py`, `graficar.py`,
-   `Dockerfile.colas`, `requirements-colas.txt`, `observaciones_semana13.md`, `analisis_speedup.md`).
-3. Docker Desktop abierto. Revisen en Settings, Resources cuántas CPU le dan a Docker y anótenlo.
+## Ejecutar el chat integrado
 
-## Paso 1. Broker en el compose
+Con Docker Desktop activo, desde esta carpeta:
 
-- Peguen el contenido de `fragmento_compose.yml` dentro de `services:` de su `docker-compose.yml`.
-- Agreguen al final de su `.env` las líneas de `fragmento_env.txt`.
-
-```
-docker compose config -q
-docker compose up -d --build rabbitmq
-docker compose ps
-```
-
-Esperado, `sd_rabbitmq` aparece como `healthy` (tarda unos 15 s). Abran http://localhost:15672
-con usuario `guest` y clave `guest`.
-
-## Paso 2. Persistencia con su propio dominio
-
-Editen en `procesador.py` la lista `OPERACIONES_VALIDAS` con las operaciones de su `protocolo.md`.
-
-```
-docker compose up -d procesador
-docker compose run --rm publicador AGREGAR tornillo 5
+```powershell
+docker compose build servidor
+docker compose up -d --scale procesador=2
+docker compose exec cliente python cliente_pyro.py registrar carol
+docker compose exec cliente python cliente_pyro.py enviar ana carol "hola con RabbitMQ"
 docker compose logs procesador
+docker compose exec cliente python cliente_pyro.py leer carol 1
 ```
 
-Falla provocada, consumidor apagado.
+Esperar el registro del servidor si el primer comando de cliente coincide con
+el arranque. Ejecutar `leer` cuando el log indique `terminado`. Para repetir,
+usar otro usuario o reutilizar carol sin registrarla de nuevo.
+La consola del broker está en http://localhost:15672 (guest / guest).
+El proyecto Compose se llama `sd13chat`; su red `sd_net` queda aislada por proyecto.
+No ejecutar simultáneamente la demo que publica el mismo puerto 15672.
 
+## Flujo y estado
+
+1. El cliente llama a `Directorio.enviar` o `Conversacion.confirmar` por Pyro5.
+2. El servidor valida el envío, asigna UUID y publica JSON persistente en
+   `operaciones`, una cola durable. Espera confirmación del broker y responde
+   `estado=aceptado`; eso todavía no significa entregado.
+3. Dos réplicas de `procesador` compiten por los mensajes con `prefetch=1`.
+4. Cada procesador resuelve Directorio por nombres y llama a
+   `procesar_operacion(id, op, args)`. Esta entrada aplica el dominio directamente,
+   sin volver a encolar. El estado vive exclusivamente en el servidor.
+5. El servidor aplica y registra el UUID bajo el mismo lock. Una reentrega
+   devuelve el resultado anterior sin repetir la modificación. El procesador
+   emite ACK después de la respuesta del servidor.
+
+`USUARIOS`, `REGISTRAR`, `ENVIAR` y `LEER` son las operaciones admitidas por el
+publicador de laboratorio. Para el cliente del chat, solo los envíos se encolan;
+las consultas, el registro y la lectura conservan sus llamadas directas.
+Un mensaje inválido se descarta sin reintentar; un fallo de comunicación deja
+el trabajo pendiente de reentrega cuando se usa ACK manual.
+
+Se conserva el alcance de almacenamiento de semana 12: buzones, usuarios y
+UUID procesados viven en memoria. Reiniciar el servidor los pierde. El volumen
+de RabbitMQ conserva los trabajos pendientes, no los buzones ya entregados.
+Ana y Beto conservan los 100 pendientes iniciales heredados de S12; las pruebas
+usan usuarios nuevos con cero pendientes. No se promete FIFO global con varios
+procesadores ni entrega exactamente una vez frente al reinicio del servidor.
+El Buzón separado y la coordinación distribuida siguen como propuesta futura.
+
+Topología: [proyecto/topologia_colas.drawio](../../proyecto/topologia_colas.drawio).
+
+## Repetir las pruebas del laboratorio
+
+Desde esta carpeta, con Python en el host:
+
+```powershell
+python pruebas_semana13.py laboratorio
+python pruebas_semana13.py mediciones
 ```
-docker compose stop procesador
-docker compose run --rm publicador --n 20 AGREGAR tornillo 1
-```
 
-Miren la pestaña Queues de la consola, la cola `operaciones` tiene 20 mensajes en Ready.
-Reinicien el broker con los mensajes adentro y después levanten el procesador.
+La primera fase comprueba persistencia (20 mensajes), reentrega con tres
+procesadores y ACK manual (12), contraste con AUTO_ACK=1 (12), caída después de
+aplicar y antes del ACK, conversación remota y descarte de una operación inválida.
+Guarda comandos, logs y resultados en `evidencia/`. Usa usuarios únicos y
+restablece dos procesadores con `AUTO_ACK=0`, `TRABAJO_SEG=0` y `PAUSA_ACK=0`.
+No ejecutar mientras se usa el chat: las pruebas detienen el broker y consumidores.
 
-```
-docker compose restart rabbitmq
-docker compose start procesador
-docker compose logs procesador
-```
+La segunda fase ejecuta el cálculo de primos del material docente con 1, 2, 3 y
+4 workers (`N=5000000`, `TROZOS=40`), exige `ok=True`, genera CSV y SVG, y repite
+con 4 workers y `TROZOS=8` como experimento propio. Su CSV separado impide mezclar
+cargas distintas en el promedio. Las nuevas corridas se agregan al CSV existente.
+Los `worker` de primos pertenecen al perfil `medicion`; no arrancan con el chat.
 
-Esperado, llegan los 20. Anoten en `observaciones_semana13.md` por qué no se perdieron.
+Para ejecutarlo manualmente:
 
-## Paso 3. Cola de trabajo, ack manual y reentrega
-
-```
-docker compose up -d --scale procesador=3 procesador
-docker compose run --rm publicador --n 12 AGREGAR tornillo 1
-docker compose logs -f procesador
-```
-
-Mientras una réplica dice `procesando id=...`, en otra terminal
-
-```
-docker compose ps procesador
-docker kill semana13-procesador-2
-```
-
-(usen el nombre que les muestra `ps`). Esperado, el mensaje que estaba a medio procesar
-aparece en otra réplica con la marca `(REENTREGADO)`. Eso es at-least-once.
-
-Ahora repitan con `AUTO_ACK=1` en el `.env`, luego `docker compose up -d --scale procesador=3 procesador`,
-publiquen 12 y maten una réplica. Cuenten cuántos `terminado` aparecen. Vuelvan a dejar `AUTO_ACK=0`.
-
-## Paso 4. Paralelización master-worker
-
-```
+```powershell
 docker compose stop procesador
 docker compose up -d --scale worker=1 worker
 docker compose run --rm master
-docker compose up -d --scale worker=2 worker
-docker compose run --rm master
-docker compose up -d --scale worker=3 worker
-docker compose run --rm master
-docker compose up -d --scale worker=4 worker
-docker compose run --rm master
-```
-
-Cada corrida agrega una fila a `mediciones/mediciones.csv` y debe terminar con `ok=True`.
-Si les sobra tiempo, hagan una segunda pasada de 1 a 4 para promediar.
-
-## Paso 5. Gráfico de speedup
-
-```
+# Repetir con --scale worker=2, 3 y 4.
 docker compose run --rm graficar
+docker compose run --rm -e TROZOS=8 -e ARCHIVO_MEDICIONES=mediciones/experimento_trozos8.csv master
+docker compose stop worker
+docker compose up -d --scale procesador=2 procesador
 ```
 
-Abran `mediciones/speedup.svg` en el navegador. Anoten en `observaciones_semana13.md`
-la tabla que imprime y cuántas CPU tiene Docker.
+Para provocar las fallas manualmente, configurar temporalmente `TRABAJO_SEG=3`
+y después `AUTO_ACK=1` en `.env`, recrear los procesadores y seguir los pasos 2 y
+3 del PDF usando `ENVIAR ana beto "prueba"` en lugar de `AGREGAR tornillo 1`.
+Restaurar ambos valores al terminar. `PAUSA_ACK=20` permite matar una réplica
+entre el log `aplicado` y el ACK, como hace la prueba de integración.
 
-## Limpieza y entrega
+## Demo y entregables
 
+La demo A y B se ejecutan siguiendo `../demo/README.md`. Sus salidas originales
+están en `evidencia/demo_a.txt`, `demo_rr.txt`, `demo_justo.txt` y `demo_workers.txt`.
+Las observaciones conectan esos resultados con las decisiones del chat.
+
+- `docker-compose.yml`, `.env` y código: integración funcional.
+- `observaciones_semana13.md`: entorno, persistencia, reentrega y tabla.
+- `mediciones/mediciones.csv` y `mediciones/speedup.svg`: medición base.
+- `mediciones/experimento_trozos8.csv`: experimento propio.
+- `analisis_speedup.md`: tres causas con evidencia y conclusión.
+- `../../proyecto/topologia_colas.drawio`: productores, broker, consumidores y protocolos.
+- `../../proyecto/bitacora.md`: decisiones y trabajo realizado.
+
+Para detener los servicios conservando el volumen del broker:
+
+```powershell
+docker compose --profile medicion down
 ```
-docker compose down -v
-git add semana13
-git commit -m "semana13, colas y master-worker"
-git push
-```
 
-Antes de las 16.00 debe estar en el repositorio `semana13/` con el compose actualizado,
-`observaciones_semana13.md`, `mediciones/mediciones.csv` y `mediciones/speedup.svg`.
-
-## Trabajo autónomo, plazo jueves 26-11 a las 18.00
-
-1. `analisis_speedup.md`, por qué su speedup no es lineal (plantilla incluida).
-2. `proyecto/topologia_colas.drawio`, topología del proyecto integrador con la cola
-   (productores, broker, workers, servidor y protocolo de cada flecha) antes de integrarla.
-3. Integrar una cola de mensajes al proyecto integrador. El procesador debe dejar de simular
-   y llamar a su servidor real, así el estado vive en un solo lugar.
-4. Bitácora del proyecto en `proyecto/bitacora.md`.
+El `down -v` del laboratorio también elimina la cola persistida. Usarlo únicamente
+cuando ya no se necesiten sus mensajes. La entrega se publica mediante commit y
+push de `semana-13/` y de los dos archivos de `proyecto/` indicados arriba.

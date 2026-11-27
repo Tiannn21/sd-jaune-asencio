@@ -1,0 +1,31 @@
+{
+  "usuario": "s13_8db7d053",
+  "persistencia": {
+    "publicados": 20,
+    "tras_restart": 20,
+    "entregados": 20
+  },
+  "ack_manual": {
+    "contenedor": "7146e0acd1752a6731471fd5179344286a7b809eaf17e3ea6f3c1046b36c6f7f",
+    "mensaje": "08e03219-445b-45f9-af2a-1237524ce0c3",
+    "terminados": 12
+  },
+  "ack_automatico": {
+    "contenedor": "30aab2b3aab63d3bd1c1fe6f1d4b98dc25d225cb814259594dda8ff39aa6c6e9",
+    "mensaje": "5d4ca2fe-f754-4d3e-884a-4875c0509796",
+    "terminados": 8,
+    "perdidos": 4
+  },
+  "integracion": {
+    "contenedor": "b7fbeb9cf4b26f366b4e84a38d4c999070bab3410cff881061c96a377d376990",
+    "mensaje": "e097896b-14be-4792-9796-19d905b9ed91",
+    "aceptado": {
+      "id_mensaje": "e097896b-14be-4792-9796-19d905b9ed91",
+      "destino": "s13_8db7d053",
+      "estado": "aceptado"
+    },
+    "copias": 1
+  },
+  "conversacion": "confirmar, cancelar y referencia inválida OK",
+  "operacion_invalida": "descartada sin reintentar"
+}

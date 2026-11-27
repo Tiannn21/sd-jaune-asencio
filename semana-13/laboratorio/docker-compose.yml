@@ -1,0 +1,91 @@
+name: sd13chat
+
+x-chat: &chat
+  build: .
+  image: sd13chat-python
+  volumes: ["./:/app"]
+  networks: [sd_net]
+
+x-entorno: &entorno
+  EQUIPO: jaune-asencio
+  NOMBRES_HOST: nombres
+  NOMBRES_PUERTO: "9090"
+
+services:
+  nombres:
+    <<: *chat
+    command: python -m Pyro5.nameserver -n nombres -p 9090 -x
+  servidor:
+    <<: *chat
+    command: python servidor_pyro.py
+    environment:
+      <<: *entorno
+      SERVIDOR_HOST: servidor
+      SERVIDOR_PUERTO: "9100"
+      REREGISTRO: "5"
+    depends_on:
+      nombres: {condition: service_started}
+      rabbitmq: {condition: service_healthy}
+  cliente:
+    <<: *chat
+    command: sleep infinity
+    environment: *entorno
+    depends_on: [servidor]
+  rabbitmq:
+    image: rabbitmq:4-management
+    hostname: rabbitmq
+    ports: ["15672:15672"]
+    volumes: ["rabbitmq_datos:/var/lib/rabbitmq"]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [sd_net]
+  procesador:
+    <<: *chat
+    command: python procesador.py
+    environment:
+      <<: *entorno
+      PREFETCH: "${PREFETCH:-1}"
+      AUTO_ACK: "${AUTO_ACK:-0}"
+      TRABAJO_SEG: "${TRABAJO_SEG:-0}"
+      PAUSA_ACK: "${PAUSA_ACK:-0}"
+    depends_on:
+      servidor: {condition: service_started}
+      rabbitmq: {condition: service_healthy}
+    restart: on-failure
+  publicador:
+    <<: *chat
+    entrypoint: ["python", "publicador.py"]
+    environment:
+      PERSISTENTE: "1"
+    depends_on:
+      rabbitmq: {condition: service_healthy}
+    profiles: [herramientas]
+  worker:
+    <<: *chat
+    command: python worker.py
+    depends_on:
+      rabbitmq: {condition: service_healthy}
+    restart: on-failure
+    profiles: [medicion]
+  master:
+    <<: *chat
+    entrypoint: ["python", "master.py"]
+    environment:
+      N: "${N:-5000000}"
+      TROZOS: "${TROZOS:-40}"
+      ARCHIVO_MEDICIONES: "${ARCHIVO_MEDICIONES:-mediciones/mediciones.csv}"
+    depends_on:
+      rabbitmq: {condition: service_healthy}
+    profiles: [herramientas]
+  graficar:
+    <<: *chat
+    entrypoint: ["python", "graficar.py"]
+    profiles: [herramientas]
+
+networks:
+  sd_net:
+volumes:
+  rabbitmq_datos:

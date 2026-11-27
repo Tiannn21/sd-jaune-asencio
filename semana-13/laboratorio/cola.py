@@ -11,7 +11,6 @@ Variables de entorno
 import json
 import os
 import socket
-import sys
 import time
 
 import pika
@@ -59,7 +58,7 @@ def conectar(intentos=30, espera=2.0):
             log(f"broker no disponible en {RABBIT_HOST}:{RABBIT_PUERTO}, intento {i}/{intentos}")
             time.sleep(espera)
     log("no pude conectarme al broker, me rindo")
-    sys.exit(1)
+    raise ConnectionError(f"broker no disponible en {RABBIT_HOST}:{RABBIT_PUERTO}")
 
 
 def declarar_cola(canal, nombre):
@@ -84,6 +83,7 @@ def publicar(canal, cola, cuerpo, persistente=True):
         routing_key=cola,
         body=json.dumps(cuerpo).encode("utf-8"),
         properties=propiedades,
+        mandatory=True,
     )
 
 

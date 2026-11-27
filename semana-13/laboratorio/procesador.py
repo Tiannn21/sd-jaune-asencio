@@ -1,46 +1,30 @@
-"""procesador.py, consume operaciones de la cola y las procesa.
+"""Consumidor sin estado: llama al servidor Pyro5 y confirma al terminar.
 
-Es un consumidor sin estado. Si se escala a varias replicas, cada una toma
-mensajes de la misma cola y RabbitMQ reparte el trabajo entre ellas.
-
-Variables de entorno
-    COLA         nombre de la cola (por defecto operaciones)
-    PREFETCH     cuantos mensajes sin confirmar puede tener cada replica (por defecto 1)
-    AUTO_ACK     1 confirma al recibir (at-most-once), 0 confirma al terminar (at-least-once)
-    TRABAJO_SEG  segundos de trabajo simulado por mensaje (por defecto 0)
-
-TODO del equipo (paso 2)
-    Completar OPERACIONES_VALIDAS con las operaciones de su protocolo.md
-    y ajustar procesar() para que el log muestre algo propio de su dominio.
+TRABAJO_SEG y PAUSA_ACK crean ventanas observables para las fallas del lab.
+En el uso normal ambas valen cero. AUTO_ACK=1 se usa solo en el contraste.
 """
 import os
 import signal
-import sys
 import time
 
+import dominio
+from cliente_pyro import directorio
+from Pyro5.errors import CommunicationError, NamingError
 from cola import conectar, declarar_cola, env_bool, leer, log, nombre_cola
 
 COLA = nombre_cola(os.environ.get("COLA", "operaciones"))
 PREFETCH = int(os.environ.get("PREFETCH", "1"))
 AUTO_ACK = env_bool("AUTO_ACK", "0")
 TRABAJO_SEG = float(os.environ.get("TRABAJO_SEG", "0"))
-
-# TODO equipo, reemplazar por las operaciones de su protocolo.md
-# Ejemplo con el dominio de referencia de inventario
-OPERACIONES_VALIDAS = {"LISTAR", "AGREGAR", "QUITAR", "ESPERA"}
+PAUSA_ACK = float(os.environ.get("PAUSA_ACK", "0"))
+OPERACIONES_VALIDAS = {"USUARIOS", "REGISTRAR", "ENVIAR", "LEER"}
 
 
 def procesar(mensaje):
-    """Procesa una operacion y devuelve un texto para el log.
-
-    En el laboratorio el procesamiento es simulado (una espera). En el
-    proyecto integrador esta funcion es la que llama al servidor real.
-    """
-    op = mensaje.get("op")
-    args = mensaje.get("args", [])
-    if TRABAJO_SEG > 0:
+    if TRABAJO_SEG:
         time.sleep(TRABAJO_SEG)
-    return f"{op} {' '.join(args)} procesada"
+    with directorio() as servidor:
+        return servidor.procesar_operacion(mensaje["id"], mensaje["op"], mensaje["args"])
 
 
 def main():
@@ -49,47 +33,44 @@ def main():
     declarar_cola(canal, COLA)
     canal.basic_qos(prefetch_count=PREFETCH)
 
-    procesados = 0
-
     def al_recibir(ch, metodo, propiedades, cuerpo):
-        nonlocal procesados
-        mensaje = leer(cuerpo)
-        marca = " (REENTREGADO)" if metodo.redelivered else ""
-        log(f"recibido id={mensaje.get('id')} op={mensaje.get('op')}{marca}")
-
-        if mensaje.get("op") not in OPERACIONES_VALIDAS:
-            log(f"operacion desconocida {mensaje.get('op')!r}, se descarta sin reintentar")
+        try:
+            mensaje = leer(cuerpo)
+            if not isinstance(mensaje, dict) or mensaje.get("op") not in OPERACIONES_VALIDAS:
+                raise ValueError("operación desconocida")
+            marca = " (REENTREGADO)" if metodo.redelivered else ""
+            log(f"recibido id={mensaje['id']} op={mensaje['op']}{marca}")
+            log(f"procesando id={mensaje['id']} ...")
+            resultado = procesar(mensaje)
+        except (dominio.ErrorDominio, dominio.ErrorParametros, ValueError, TypeError, KeyError) as error:
+            log(f"descartado sin reintentar: {error}")
             if not AUTO_ACK:
                 ch.basic_nack(delivery_tag=metodo.delivery_tag, requeue=False)
             return
-
-        log(f"procesando id={mensaje.get('id')} ...")
-        resultado = procesar(mensaje)
-        procesados += 1
+        except (CommunicationError, NamingError) as error:
+            log(f"servidor no disponible, se reintentará: {error}")
+            if not AUTO_ACK:
+                ch.basic_nack(delivery_tag=metodo.delivery_tag, requeue=True)
+            time.sleep(1)
+            return
+        log(f"aplicado id={mensaje['id']} -> {resultado}")
+        if PAUSA_ACK:
+            time.sleep(PAUSA_ACK)
         if not AUTO_ACK:
             ch.basic_ack(delivery_tag=metodo.delivery_tag)
-        log(f"terminado id={mensaje.get('id')} -> {resultado} (total {procesados})")
+        log(f"terminado id={mensaje['id']}")
 
     def detener(*_):
-        log("recibi SIGTERM, cierro ordenadamente")
-        try:
-            canal.stop_consuming()
-        except Exception:
-            pass
+        canal.stop_consuming()
 
     signal.signal(signal.SIGTERM, detener)
-
     canal.basic_consume(queue=COLA, on_message_callback=al_recibir, auto_ack=AUTO_ACK)
-    modo = "AUTO_ACK (at-most-once)" if AUTO_ACK else "ack manual (at-least-once)"
-    log(f"esperando en '{COLA}', prefetch={PREFETCH}, {modo}, trabajo={TRABAJO_SEG}s")
+    log(f"esperando en '{COLA}', prefetch={PREFETCH}, auto_ack={AUTO_ACK}")
     try:
         canal.start_consuming()
     finally:
-        try:
+        if conexion.is_open:
             conexion.close()
-        except Exception:
-            pass
-        sys.exit(0)
 
 
 if __name__ == "__main__":

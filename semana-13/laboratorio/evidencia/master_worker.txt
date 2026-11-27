@@ -1,0 +1,163 @@
+Mediciones reales S13; N=5000000
+$ docker compose stop procesador
+ Container sd13chat-procesador-2 Stopping 
+ Container sd13chat-procesador-1 Stopping 
+ Container sd13chat-procesador-2 Stopped 
+ Container sd13chat-procesador-1 Stopped 
+
+$ docker compose up -d --scale worker=1 worker
+ Container sd13chat-rabbitmq-1 Running 
+ Container sd13chat-worker-1 Creating 
+ Container sd13chat-worker-1 Created 
+ Container sd13chat-rabbitmq-1 Waiting 
+ Container sd13chat-rabbitmq-1 Healthy 
+ Container sd13chat-worker-1 Starting 
+ Container sd13chat-worker-1 Started 
+
+$ docker compose run --rm master
+ Container sd13chat-rabbitmq-1 Running 
+ Container sd13chat-rabbitmq-1 Waiting 
+ Container sd13chat-rabbitmq-1 Healthy 
+ Container sd13chat-master-run-e5ebbed7bece Creating 
+ Container sd13chat-master-run-e5ebbed7bece Created 
+[14:54:51] [c257ac] calculando la referencia con una criba local para N=5,000,000 ...
+[14:54:53] [c257ac] workers conectados 1, trozos 40
+[14:55:21] [c257ac] ----------------------------------------------------------
+[14:55:21] [c257ac] worker      trozos   seg ocupado
+[14:55:21] [c257ac] 8822a8          40         28.15
+[14:55:21] [c257ac] ----------------------------------------------------------
+[14:55:21] [c257ac] workers=1  tiempo total=28.21s  primos=348,513  esperado=348,513  ok=True
+[14:55:21] [c257ac] fila agregada a mediciones/mediciones.csv
+
+$ docker compose up -d --scale worker=2 worker
+ Container sd13chat-worker-1 Running 
+ Container sd13chat-rabbitmq-1 Running 
+ Container sd13chat-worker-2 Creating 
+ Container sd13chat-worker-2 Created 
+ Container sd13chat-rabbitmq-1 Waiting 
+ Container sd13chat-rabbitmq-1 Healthy 
+ Container sd13chat-worker-2 Starting 
+ Container sd13chat-worker-2 Started 
+
+$ docker compose run --rm master
+ Container sd13chat-rabbitmq-1 Running 
+ Container sd13chat-rabbitmq-1 Waiting 
+ Container sd13chat-rabbitmq-1 Healthy 
+ Container sd13chat-master-run-f66f67d65445 Creating 
+ Container sd13chat-master-run-f66f67d65445 Created 
+[14:55:24] [ca89cf] calculando la referencia con una criba local para N=5,000,000 ...
+[14:55:26] [ca89cf] workers conectados 2, trozos 40
+[14:55:43] [ca89cf] ----------------------------------------------------------
+[14:55:43] [ca89cf] worker      trozos   seg ocupado
+[14:55:43] [ca89cf] 3f155c          20         16.69
+[14:55:43] [ca89cf] 8822a8          20         16.45
+[14:55:43] [ca89cf] ----------------------------------------------------------
+[14:55:43] [ca89cf] workers=2  tiempo total=16.72s  primos=348,513  esperado=348,513  ok=True
+[14:55:43] [ca89cf] fila agregada a mediciones/mediciones.csv
+
+$ docker compose up -d --scale worker=3 worker
+ Container sd13chat-rabbitmq-1 Running 
+ Container sd13chat-worker-1 Running 
+ Container sd13chat-worker-2 Running 
+ Container sd13chat-worker-3 Creating 
+ Container sd13chat-worker-3 Created 
+ Container sd13chat-rabbitmq-1 Waiting 
+ Container sd13chat-rabbitmq-1 Healthy 
+ Container sd13chat-worker-3 Starting 
+ Container sd13chat-worker-3 Started 
+
+$ docker compose run --rm master
+ Container sd13chat-rabbitmq-1 Running 
+ Container sd13chat-rabbitmq-1 Waiting 
+ Container sd13chat-rabbitmq-1 Healthy 
+ Container sd13chat-master-run-55cb95085357 Creating 
+ Container sd13chat-master-run-55cb95085357 Created 
+[14:55:46] [f393f7] calculando la referencia con una criba local para N=5,000,000 ...
+[14:55:48] [f393f7] workers conectados 3, trozos 40
+[14:56:04] [f393f7] ----------------------------------------------------------
+[14:56:04] [f393f7] worker      trozos   seg ocupado
+[14:56:04] [f393f7] 3f155c          14         15.24
+[14:56:04] [f393f7] 7fb801          13         15.13
+[14:56:04] [f393f7] 8822a8          13         14.80
+[14:56:04] [f393f7] ----------------------------------------------------------
+[14:56:04] [f393f7] workers=3  tiempo total=15.27s  primos=348,513  esperado=348,513  ok=True
+[14:56:04] [f393f7] fila agregada a mediciones/mediciones.csv
+
+$ docker compose up -d --scale worker=4 worker
+ Container sd13chat-rabbitmq-1 Running 
+ Container sd13chat-worker-1 Running 
+ Container sd13chat-worker-2 Running 
+ Container sd13chat-worker-3 Running 
+ Container sd13chat-worker-4 Creating 
+ Container sd13chat-worker-4 Created 
+ Container sd13chat-rabbitmq-1 Waiting 
+ Container sd13chat-rabbitmq-1 Healthy 
+ Container sd13chat-worker-4 Starting 
+ Container sd13chat-worker-4 Started 
+
+$ docker compose run --rm master
+ Container sd13chat-rabbitmq-1 Running 
+ Container sd13chat-rabbitmq-1 Waiting 
+ Container sd13chat-rabbitmq-1 Healthy 
+ Container sd13chat-master-run-af69fae92b37 Creating 
+ Container sd13chat-master-run-af69fae92b37 Created 
+[14:56:07] [efd2e9] calculando la referencia con una criba local para N=5,000,000 ...
+[14:56:09] [efd2e9] workers conectados 4, trozos 40
+[14:56:21] [efd2e9] ----------------------------------------------------------
+[14:56:21] [efd2e9] worker      trozos   seg ocupado
+[14:56:21] [efd2e9] 3f155c          10         11.28
+[14:56:21] [efd2e9] 7fb801          10         12.15
+[14:56:21] [efd2e9] 8822a8          10         11.90
+[14:56:21] [efd2e9] 9e7d8d          10         12.35
+[14:56:21] [efd2e9] ----------------------------------------------------------
+[14:56:21] [efd2e9] workers=4  tiempo total=12.37s  primos=348,513  esperado=348,513  ok=True
+[14:56:21] [efd2e9] fila agregada a mediciones/mediciones.csv
+
+$ docker compose run --rm graficar
+ Container sd13chat-graficar-run-d8b93152e5c8 Creating 
+ Container sd13chat-graficar-run-d8b93152e5c8 Created 
+  p  corridas    T(p) s    S(p)    E(p)  Karp-Flatt
+  1         1     28.20    1.00    1.00           -
+  2         1     16.72    1.69    0.84       0.186
+  3         1     15.27    1.85    0.62       0.312
+  4         1     12.37    2.28    0.57       0.251
+Grafico guardado en mediciones/speedup.svg (se abre con el navegador)
+
+$ docker compose run --rm -e TROZOS=8 -e ARCHIVO_MEDICIONES=mediciones/experimento_trozos8.csv master
+ Container sd13chat-rabbitmq-1 Running 
+ Container sd13chat-rabbitmq-1 Waiting 
+ Container sd13chat-rabbitmq-1 Healthy 
+ Container sd13chat-master-run-1ac6ac87ce93 Creating 
+ Container sd13chat-master-run-1ac6ac87ce93 Created 
+[14:56:24] [2765e7] calculando la referencia con una criba local para N=5,000,000 ...
+[14:56:26] [2765e7] workers conectados 4, trozos 8
+[14:56:39] [2765e7] ----------------------------------------------------------
+[14:56:39] [2765e7] worker      trozos   seg ocupado
+[14:56:39] [2765e7] 3f155c           2         10.80
+[14:56:39] [2765e7] 7fb801           2         12.83
+[14:56:39] [2765e7] 8822a8           2         12.09
+[14:56:39] [2765e7] 9e7d8d           2          8.66
+[14:56:39] [2765e7] ----------------------------------------------------------
+[14:56:39] [2765e7] workers=4  tiempo total=12.84s  primos=348,513  esperado=348,513  ok=True
+[14:56:39] [2765e7] fila agregada a mediciones/mediciones.csv
+
+$ docker compose stop worker
+ Container sd13chat-worker-3 Stopping 
+ Container sd13chat-worker-1 Stopping 
+ Container sd13chat-worker-4 Stopping 
+ Container sd13chat-worker-2 Stopping 
+ Container sd13chat-worker-4 Stopped 
+ Container sd13chat-worker-3 Stopped 
+ Container sd13chat-worker-2 Stopped 
+ Container sd13chat-worker-1 Stopped 
+
+$ docker compose up -d --no-deps --force-recreate --scale procesador=2 procesador
+ Container sd13chat-procesador-2 Recreate 
+ Container sd13chat-procesador-1 Recreate 
+ Container sd13chat-procesador-1 Recreated 
+ Container sd13chat-procesador-2 Recreated 
+ Container sd13chat-procesador-2 Starting 
+ Container sd13chat-procesador-2 Started 
+ Container sd13chat-procesador-1 Starting 
+ Container sd13chat-procesador-1 Started 
+

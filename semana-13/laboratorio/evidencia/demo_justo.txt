@@ -1,0 +1,12 @@
+ Container sd13demo-rabbitmq-1 Running 
+ Container sd13demo-rabbitmq-1 Waiting 
+ Container sd13demo-rabbitmq-1 Healthy 
+ Container sd13demo-tareas-run-ae4b4aa56d79 Creating 
+ Container sd13demo-tareas-run-ae4b4aa56d79 Created 
+[14:51:39] [844f16] workers conectados 3. Trabajo total 20.0 s. Ideal con 3 workers 6.7 s
+[14:51:47] [844f16] --------------------------------------------------
+[14:51:47] [844f16] 4cfe53    3 tareas    8.5 s ocupado  #################
+[14:51:47] [844f16] 602092    4 tareas    5.5 s ocupado  ###########
+[14:51:47] [844f16] 63eab9    5 tareas    6.0 s ocupado  ############
+[14:51:47] [844f16] --------------------------------------------------
+[14:51:47] [844f16] tiempo total 8.5 s

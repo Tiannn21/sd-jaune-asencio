@@ -1,0 +1,9 @@
+procesador-1  | [14:53:57] [c00a8e] esperando en 'operaciones', prefetch=1, auto_ack=False
+procesador-1  | [14:53:59] [c00a8e] recibido id=e097896b-14be-4792-9796-19d905b9ed91 op=ENVIAR (REENTREGADO)
+procesador-1  | [14:53:59] [c00a8e] procesando id=e097896b-14be-4792-9796-19d905b9ed91 ...
+procesador-1  | [14:53:59] [c00a8e] aplicado id=e097896b-14be-4792-9796-19d905b9ed91 -> {'duplicado': True, 'resultado': {'destino': 's13_8db7d053', 'pendientes': 1}}
+procesador-1  | [14:54:19] [c00a8e] terminado id=e097896b-14be-4792-9796-19d905b9ed91
+procesador-2  | [14:53:57] [b7fbeb] esperando en 'operaciones', prefetch=1, auto_ack=False
+procesador-2  | [14:53:59] [b7fbeb] recibido id=e097896b-14be-4792-9796-19d905b9ed91 op=ENVIAR
+procesador-2  | [14:53:59] [b7fbeb] procesando id=e097896b-14be-4792-9796-19d905b9ed91 ...
+procesador-2  | [14:53:59] [b7fbeb] aplicado id=e097896b-14be-4792-9796-19d905b9ed91 -> {'duplicado': False, 'resultado': {'destino': 's13_8db7d053', 'pendientes': 1}}

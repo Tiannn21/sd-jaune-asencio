@@ -1,0 +1,33 @@
+ Container sd13demo-rabbitmq-1 Running 
+ Container sd13demo-rabbitmq-1 Waiting 
+ Container sd13demo-rabbitmq-1 Healthy 
+ Container sd13demo-productor-run-a9686fe02283 Creating 
+ Container sd13demo-productor-run-a9686fe02283 Created 
+[14:50:53] [bba240] publique 10 pedidos persistentes en 'demo_pedidos'. Nadie los esta leyendo todavia.
+ Container sd13demo-rabbitmq-1 Running 
+ Container sd13demo-rabbitmq-1 Waiting 
+ Container sd13demo-rabbitmq-1 Healthy 
+ Container sd13demo-productor-run-b33c8934334f Creating 
+ Container sd13demo-productor-run-b33c8934334f Created 
+[14:50:54] [a1394c] publique 10 pedidos transientes en 'demo_pedidos'. Nadie los esta leyendo todavia.
+Timeout: 60.0 seconds ...
+Listing queues for vhost / ...
+name	messages_ready
+demo_pedidos	20
+ Container sd13demo-rabbitmq-1 Running 
+ Container sd13demo-rabbitmq-1 Waiting 
+ Container sd13demo-rabbitmq-1 Healthy 
+ Container sd13demo-consumidor-run-6de233b0bd6c Creating 
+ Container sd13demo-consumidor-run-6de233b0bd6c Created 
+[14:51:05] [e14fff] la cola 'demo_pedidos' tiene 10 mensajes esperando
+[14:51:05] [e14fff] recibi pedido P01 (persistente)
+[14:51:05] [e14fff] recibi pedido P02 (persistente)
+[14:51:05] [e14fff] recibi pedido P03 (persistente)
+[14:51:05] [e14fff] recibi pedido P04 (persistente)
+[14:51:05] [e14fff] recibi pedido P05 (persistente)
+[14:51:05] [e14fff] recibi pedido P06 (persistente)
+[14:51:05] [e14fff] recibi pedido P07 (persistente)
+[14:51:05] [e14fff] recibi pedido P08 (persistente)
+[14:51:05] [e14fff] recibi pedido P09 (persistente)
+[14:51:05] [e14fff] recibi pedido P10 (persistente)
+[14:51:08] [e14fff] resumen, persistentes=10 transientes=0
