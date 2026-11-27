@@ -1,0 +1,62 @@
+# Demo del jueves 19-11, Semana 13. Se ejecuta en el computador del docente.
+# Red propia (sd13demo_net) para no chocar con el sd_net del laboratorio.
+name: sd13demo
+
+services:
+  rabbitmq:
+    image: rabbitmq:4-management
+    hostname: rabbitmq
+    ports:
+      - "15672:15672"          # consola web http://localhost:15672 (guest / guest)
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [sd13demo_net]
+
+  # Demo A, persistencia
+  productor:
+    build: .
+    command: ["python", "productor.py"]
+    environment:
+      PERSISTENTE: "1"
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    profiles: ["herramientas"]
+    networks: [sd13demo_net]
+
+  consumidor:
+    build: .
+    command: ["python", "consumidor.py"]
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    profiles: ["herramientas"]
+    networks: [sd13demo_net]
+
+  # Demo B, reparto de trabajo
+  worker:
+    build: .
+    command: ["python", "worker_demo.py"]
+    environment:
+      PREFETCH: "${PREFETCH:-1}"
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    restart: on-failure
+    networks: [sd13demo_net]
+
+  tareas:
+    build: .
+    command: ["python", "tareas.py"]
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    profiles: ["herramientas"]
+    networks: [sd13demo_net]
+
+networks:
+  sd13demo_net:
+    name: sd13demo_net
