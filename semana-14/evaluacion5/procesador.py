@@ -6,16 +6,16 @@ import grpc
 import pika
 
 import servicio_pb2 as pb
-from cola import declarar_cola, leer, log
+from cola import leer, log
 from servicio_pb2_grpc import MensajeriaStub
-from transporte import COLA, PLAZO, conectar_broker, conectar_grpc
+from transporte import CLAVE_ENLACE, COLA, EXCHANGE, PLAZO, conectar_broker, conectar_grpc, preparar_topologia
 
 PAUSA_ACK = float(os.getenv("PAUSA_ACK", "0"))
 
 
 def consumir(conexion, chat):
     canal = conexion.channel()
-    declarar_cola(canal, COLA)
+    preparar_topologia(canal)
     canal.basic_qos(prefetch_count=1)
 
     def entregar(ch, entrega, propiedades, cuerpo):
@@ -47,7 +47,7 @@ def consumir(conexion, chat):
         log("ACK", tarea["id"])
 
     canal.basic_consume(COLA, entregar, auto_ack=False)
-    log("Consumiendo", COLA, "con ACK manual y prefetch=1")
+    log("Consumiendo", COLA, "enlazada a", EXCHANGE, CLAVE_ENLACE, "con ACK manual y prefetch=1")
     canal.start_consuming()
 
 

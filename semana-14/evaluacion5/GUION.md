@@ -3,7 +3,7 @@
 **Equipo:** Diego Jaune y Sebastián Asencio. **Dominio:** mensajería instantánea.
 **Duración:** 8 minutos de demostración y 3 de preguntas.
 
-Esta versión conserva `GUION.md` y reemplaza las funciones `Solicitar` y `Mostrar-Entrega` por comandos directos de PowerShell. Se ejecuta desde la raíz del repositorio, donde está `compose.yaml`, manteniendo la misma terminal. Los resultados indicados son esperados; deben contrastarse durante el ensayo.
+Igual que en la Evaluación 3, las peticiones HTTP se hacen desde el contenedor `cliente` con `cliente_http.py` de la semana 7, que entra por Nginx (`API_URL=http://nginx`). Se ejecuta desde la raíz del repositorio, donde está `compose.yaml`, en PowerShell. Los resultados indicados son esperados; deben contrastarse durante el ensayo.
 
 ## Preparación antes de presentar
 
@@ -12,26 +12,21 @@ Dejar Docker Desktop funcionando y construir antes de iniciar los ocho minutos:
 ```powershell
 docker compose up -d --build --wait
 docker compose ps
-$base = 'http://localhost:8080'
-$buzon = 'demo_' + (Get-Date -Format 'HHmmssfff')
 ```
 
-Deben estar levantados `nginx`, `api1`, `api2`, `grpc`, `rabbitmq` y `procesador`. Solo Nginx publica la entrada HTTP, en el puerto 8080. Evitar otra pila que esté usando ese puerto.
+Deben estar levantados `cliente`, `nginx`, `api1`, `api2`, `grpc`, `rabbitmq` y `procesador`. Solo Nginx publica la entrada HTTP, en el puerto 8080. Evitar otra pila que esté usando ese puerto.
 
-Registrar un destinatario nuevo, sin los 100 pendientes iniciales de Ana y Beto:
+Registrar el destinatario `carla`, sin los 100 pendientes iniciales de Ana y Beto. Si en un ensayo ya existe, usar otro nombre (por ejemplo `carla2`) en todo el guion:
 
 ```powershell
-$json = @{usuario=$buzon} | ConvertTo-Json -Compress
-$registro = Invoke-WebRequest -UseBasicParsing -Method Post -Uri "$base/usuarios" -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($json))
-$registro.StatusCode
-$registro.Content
+docker compose exec cliente python cliente_http.py POST /usuarios usuario=carla
 ```
 
-**Comprobar:** HTTP 201, el nombre del destinatario y cero pendientes. Las variables solo guardan direcciones, datos y respuestas; no hay funciones auxiliares.
+**Comprobar:** HTTP 201, el nombre del destinatario y cero pendientes.
 
-Dejar abiertos el diagrama draw.io del despliegue actual, este guion y la [medición de la semana 13](../semana-13/laboratorio/observaciones_semana13.md). Ensayar los bloques por separado: las lecturas retiran mensajes y no deben repetirse si ya mostraron el texto esperado.
+Dejar abiertos el diagrama draw.io del despliegue actual, este guion y la [medición de la semana 13](../../semana-13/laboratorio/observaciones_semana13.md). Ensayar los bloques por separado: las lecturas retiran mensajes y no deben repetirse si ya mostraron el texto esperado.
 
-**Pendiente detectado:** el original menciona `proyecto/arquitectura_ev5.drawio`, pero ese archivo no está en esta copia del repositorio. Hay un [diagrama de Ev4](../docs/informe/arquitectura.drawio) y una [topología de colas](../proyecto/topologia_colas.drawio); antes de presentar se debe disponer de un draw.io que represente los seis contenedores actuales, sus protocolos, puertos y red. No presentar un diagrama anterior como si ya correspondiera a Ev5.
+**Pendiente detectado:** el original menciona `proyecto/arquitectura_ev5.drawio`, pero ese archivo no está en esta copia del repositorio. Hay un [diagrama de Ev4](../../docs/informe/arquitectura.drawio) y una [topología de colas](../../proyecto/topologia_colas.drawio); antes de presentar se debe disponer de un draw.io que represente los seis contenedores actuales, sus protocolos, puertos y red. No presentar un diagrama anterior como si ya correspondiera a Ev5.
 
 ## Distribución del tiempo
 
@@ -49,11 +44,11 @@ Dejar abiertos el diagrama draw.io del despliegue actual, este guion y la [medic
 
 **Sebastián dice:**
 
-> Nuestro servicio permite registrar usuarios, enviar mensajes y leer sus buzones. El cliente entra por HTTP al puerto 8080 de Nginx. Nginx reparte las solicitudes entre dos réplicas FastAPI, que escuchan internamente en el puerto 8000. Ninguna API guarda el buzón: ambas usan el mismo servidor gRPC, en el puerto 50051. Los seis contenedores se comunican por la red sd_net.
+> Nuestro servicio permite registrar usuarios, enviar mensajes y leer sus buzones. El cliente entra por HTTP al puerto 8080 de Nginx. Nginx reparte las solicitudes entre dos réplicas FastAPI, que escuchan internamente en el puerto 8000. Ninguna API guarda el buzón: ambas usan el mismo servidor gRPC, en el puerto 50051. Los siete contenedores, incluido el cliente, se comunican por la red sd_net.
 >
 > Para consultar los pendientes necesitamos una respuesta inmediata, por eso la API hace una llamada síncrona a gRPC con un plazo de dos segundos. Para enviar un mensaje podemos aceptar el trabajo y procesarlo después: la API lo publica en RabbitMQ por AMQP, en el puerto 5672. El procesador lo consume y llama al servidor gRPC para guardarlo en el buzón.
 
-**Señalar:** RabbitMQ tiene un volumen; los buzones y los UUID procesados están en memoria del servidor gRPC. La cola usa el exchange predeterminado y se llama `operaciones`. El topic exchange de la semana 14 es opcional en el enunciado y no está implementado en este despliegue.
+**Señalar:** RabbitMQ tiene un volumen; los buzones y los UUID procesados están en memoria del servidor gRPC. La API publica en el topic exchange `chat` de la semana 14 con la clave `chat.mensaje.<destino>`; la cola durable `operaciones` está enlazada con `chat.mensaje.#` y el procesador es su suscriptor durable.
 
 ## 1:00 a 3:00. Recorrido completo desde el cliente
 
@@ -64,8 +59,8 @@ Dejar abiertos el diagrama draw.io del despliegue actual, este guion y la [medic
 > Primero consultamos los usuarios. Cada petición entra por Nginx y la API espera la respuesta de gRPC. El campo replica permite ver quién atendió cada consulta; los datos vienen del mismo servidor.
 
 ```powershell
-1..4 | ForEach-Object { (Invoke-RestMethod "$base/usuarios").replica }
-Invoke-RestMethod "$base/usuarios" | ConvertTo-Json
+docker compose exec cliente python cliente_http.py GET /usuarios
+docker compose exec cliente python cliente_http.py GET /usuarios
 ```
 
 **Señalar:** aparecen las dos réplicas cuando ambas están disponibles; no depender de cuál aparece primero. El usuario de prueba tiene cero pendientes.
@@ -73,11 +68,7 @@ Invoke-RestMethod "$base/usuarios" | ConvertTo-Json
 ### Envío asíncrono
 
 ```powershell
-$json = @{origen='ana'; destino=$buzon; texto='Hola desde la Ev5'} | ConvertTo-Json -Compress
-$respuesta = Invoke-WebRequest -UseBasicParsing -Method Post -Uri "$base/mensajes" -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($json))
-$respuesta.StatusCode
-$envio = $respuesta.Content | ConvertFrom-Json
-$envio | Format-List
+docker compose exec cliente python cliente_http.py POST /mensajes origen=ana destino=carla "texto=Hola desde la Ev5"
 ```
 
 **Diego dice:**
@@ -85,13 +76,13 @@ $envio | Format-List
 > Recibimos HTTP 202, estado aceptado y un UUID. La API validó los usuarios y RabbitMQ confirmó la publicación. Esto todavía no demuestra que el mensaje esté en el buzón. Ahora consultamos el resultado.
 
 ```powershell
-Invoke-RestMethod "$base/usuarios" | ConvertTo-Json
+docker compose exec cliente python cliente_http.py GET /usuarios
 ```
 
 **Antes de leer:** comprobar que el destinatario tiene un pendiente. Si aún tiene cero, repetir solo esta consulta después de un momento. No reenviar el mensaje: cada POST nuevo genera otro UUID.
 
 ```powershell
-Invoke-RestMethod -Method Post -Uri "$base/usuarios/$buzon/lecturas" -ContentType 'application/json; charset=utf-8' -Body '{"cantidad":1}' | ConvertTo-Json
+docker compose exec cliente python cliente_http.py POST /usuarios/carla/lecturas cantidad=1
 ```
 
 **Resultado esperado:** `mensajes` contiene `ana:Hola desde la Ev5` y quedan cero pendientes.
@@ -108,11 +99,7 @@ Invoke-RestMethod -Method Post -Uri "$base/usuarios/$buzon/lecturas" -ContentTyp
 
 ```powershell
 docker compose stop procesador
-$json = @{origen='ana'; destino=$buzon; texto='Estaba en la cola'} | ConvertTo-Json -Compress
-$respuesta = Invoke-WebRequest -UseBasicParsing -Method Post -Uri "$base/mensajes" -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($json))
-$respuesta.StatusCode
-$pendiente = $respuesta.Content | ConvertFrom-Json
-$pendiente | Format-List
+docker compose exec cliente python cliente_http.py POST /mensajes origen=ana destino=carla "texto=Estaba en la cola"
 docker compose exec -T rabbitmq rabbitmqctl -q list_queues name durable messages_ready messages_unacknowledged consumers
 ```
 
@@ -126,17 +113,17 @@ Recuperar y comprobar:
 
 ```powershell
 docker compose start procesador
-Invoke-RestMethod "$base/usuarios" | ConvertTo-Json
+docker compose exec cliente python cliente_http.py GET /usuarios
 ```
 
 Si todavía hay cero pendientes en el buzón, repetir solo la consulta. Cuando aparezca uno:
 
 ```powershell
-Invoke-RestMethod -Method Post -Uri "$base/usuarios/$buzon/lecturas" -ContentType 'application/json; charset=utf-8' -Body '{"cantidad":1}' | ConvertTo-Json
-docker compose logs --tail 30 procesador | Select-String $pendiente.id_mensaje
+docker compose exec cliente python cliente_http.py POST /usuarios/carla/lecturas cantidad=1
+docker compose logs --tail 30 procesador
 ```
 
-**Señalar:** `ana:Estaba en la cola` y las líneas `Aplicado` y `ACK` del UUID enviado. Si el log todavía no aparece, repetir la consulta de logs, no la lectura.
+**Señalar:** `ana:Estaba en la cola` y las líneas `Aplicado` y `ACK` con el `id_mensaje` que devolvió el 202. Si el log todavía no aparece, repetir la consulta de logs, no la lectura.
 
 **Sebastián explica:**
 
@@ -145,9 +132,9 @@ docker compose logs --tail 30 procesador | Select-String $pendiente.id_mensaje
 **Evidencia breve de configuración para mensajería:** dejar estas líneas ubicadas antes de presentar. La fila de la cola prueba `durable`; el log muestra el ACK. Completar señalando:
 
 - [api.py](api.py): `confirm_delivery()` y publicación con `persistente=True`.
-- [cola.py](../semana-13/laboratorio/cola.py): `durable=True` y `delivery_mode=2` para mensajes persistentes.
+- [cola.py](../../semana-13/laboratorio/cola.py): `durable=True` y `delivery_mode=2` para mensajes persistentes.
 - [procesador.py](procesador.py): `auto_ack=False` y `basic_ack` después de `chat.Enviar`.
-- [compose.yaml](../compose.yaml): volumen `mensajes` del broker y `DEDUP: "1"` en gRPC.
+- [compose.yaml](../../compose.yaml): volumen `mensajes` del broker y `DEDUP: "1"` en gRPC.
 
 La persistencia ante reinicio del broker y la caída entre aplicación y ACK tienen evidencia previa enlazada al final. No describir esas pruebas como ejecutadas hoy si solo se mostró la caída anterior a la entrega.
 
@@ -161,7 +148,8 @@ Ejecutar solo la alternativa elegida. Pronunciar la predicción primero y recupe
 
 ```powershell
 docker compose stop api1
-1..4 | ForEach-Object { (Invoke-RestMethod "$base/usuarios").replica }
+docker compose exec cliente python cliente_http.py GET /usuarios
+docker compose exec cliente python cliente_http.py GET /usuarios
 docker compose start api1
 ```
 
@@ -173,14 +161,8 @@ docker compose start api1
 
 ```powershell
 docker compose stop rabbitmq
-Invoke-RestMethod "$base/usuarios" | ConvertTo-Json
-$json = @{origen='ana'; destino=$buzon; texto='Sin broker'} | ConvertTo-Json -Compress
-try {
-    Invoke-WebRequest -UseBasicParsing -Method Post -Uri "$base/mensajes" -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($json))
-} catch {
-    if ($null -ne $_.Exception.Response) { [int]$_.Exception.Response.StatusCode }
-    $_.ErrorDetails.Message
-}
+docker compose exec cliente python cliente_http.py GET /usuarios
+docker compose exec cliente python cliente_http.py POST /mensajes origen=ana destino=carla "texto=Sin broker"
 docker compose up -d --wait rabbitmq
 docker compose logs --tail 10 procesador
 ```
@@ -193,16 +175,15 @@ docker compose logs --tail 10 procesador
 
 ```powershell
 docker compose stop grpc
-curl.exe --max-time 5 -sS -i "$base/usuarios"
+docker compose exec cliente python cliente_http.py GET /usuarios
 docker compose up -d --wait grpc
-Invoke-RestMethod "$base/usuarios" | ConvertTo-Json
+docker compose exec cliente python cliente_http.py GET /usuarios
 ```
 
 **Señalar:** el usuario de prueba desapareció y vuelven los usuarios iniciales. Registrar nuevamente el destinatario para continuar:
 
 ```powershell
-$json = @{usuario=$buzon} | ConvertTo-Json -Compress
-Invoke-RestMethod -Method Post -Uri "$base/usuarios" -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($json))
+docker compose exec cliente python cliente_http.py POST /usuarios usuario=carla
 ```
 
 **Explicación:** «El deadline limita la espera, pero no conserva estado. Este servidor sigue siendo un punto único de falla. Para proteger mensajes ya aplicados necesitamos persistir los buzones y la deduplicación de manera atómica».
@@ -213,22 +194,22 @@ Invoke-RestMethod -Method Post -Uri "$base/usuarios" -ContentType 'application/j
 
 ```powershell
 docker compose stop nginx
-curl.exe --max-time 3 -sS -i "$base/usuarios"
+docker compose exec cliente python cliente_http.py GET /usuarios
 docker compose start nginx
-Invoke-RestMethod "$base/usuarios" | ConvertTo-Json
+docker compose exec cliente python cliente_http.py GET /usuarios
 ```
 
 **Esperado:** fallo de conexión mientras Nginx está detenido y respuesta después de recuperarlo. Si todavía no escucha, repetir la consulta. Tener dos API no elimina este punto único de falla.
 
 ### Opción E: procesador
 
-Repetir la sección anterior cambiando el texto por `Segunda prueba del procesador`. Usar el nuevo `$pendiente.id_mensaje` para comprobar sus logs. No confundir el resultado con el envío anterior.
+Repetir la sección anterior cambiando el texto por `Segunda prueba del procesador`. Usar el nuevo `id_mensaje` del 202 para comprobar sus logs. No confundir el resultado con el envío anterior.
 
 ## 7:00 a 8:00. Mejoras y evidencia
 
 **Diego, mostrando el informe de Ev4 y el diagrama actual:**
 
-> En la evaluación 4 documentamos un cliente y un servidor gRPC. Ahora integramos la entrada Nginx, dos API, gRPC, RabbitMQ y el procesador. El diagrama actual representa esos seis contenedores y distingue la consulta síncrona del envío asíncrono.
+> En la evaluación 4 documentamos un cliente y un servidor gRPC. Ahora integramos la entrada Nginx, dos API, gRPC, RabbitMQ y el procesador. El diagrama actual representa esos siete contenedores y distingue la consulta síncrona del envío asíncrono.
 
 **Sebastián, mostrando el UUID y la medición:**
 
@@ -251,15 +232,7 @@ Repetir la sección anterior cambiando el texto por `Segunda prueba del procesad
 | ¿La prueba de hoy demuestra la reentrega antes del ACK? | La caída principal ocurre antes de consumir. La ventana después de aplicar y antes del ACK tiene evidencia de un ensayo separado. |
 | ¿Qué falta para tolerar la caída de gRPC? | Persistir estado y deduplicación juntos; para disponibilidad, también diseñar replicación y recuperación del servidor. |
 
-## Fuentes del guion y comprobación antes del ensayo
-
-- Enunciado y rúbrica: `Evaluacion_05_Enunciado_Rubrica.pdf`, facilitado por el equipo. Se usa como criterio de preparación; no implica haber ejecutado la demo ni autoriza publicaciones o commits.
-- [Evaluación 3](../semana-07/laboratorio/guion_demo.md): reparto de roles, predicción antes de la caída y explicación desde el cliente.
-- [Informe de evaluación 4](../docs/informe/informe.md): elección de gRPC, contrato, reintentos y limitaciones del estado en memoria.
-- [Demo de semana 12](../semana-12/demo/GUION.md): recuperación de nodos y observación de estado perdido.
-- [Demo de semana 13](../semana-13/demo/README.md) y [medición del equipo](../semana-13/laboratorio/observaciones_semana13.md): persistencia, ACK y reentrega. El laboratorio S13 usaba Pyro5; Ev5 aplica esas decisiones usando gRPC.
-- [Demo de semana 14](../semana-14/demo/LEEME.md): diferencia entre suscriptor durable y temporal; el topic exchange no se presenta como parte de Ev5.
-- [Guion original y evidencia del ensayo integrado](GUION.md#evidencia-del-ensayo-integrado): resultados históricos de Ev5, incluida la caída entre aplicación y ACK.
+## Comprobación antes del ensayo
 
 **Para ensayar:** verificar que cada envío aparece una sola vez, que se recupera cada nodo y que ambos pueden explicar 202, ACK y pérdida de memoria. Si un mensaje no aparece, consultar `docker compose ps` y `docker compose logs --tail 20 procesador`; no ocultar el fallo reenviándolo. Las salidas históricas sirven de respaldo, pero no reemplazan la demostración en vivo requerida por la rúbrica.
 

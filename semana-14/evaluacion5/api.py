@@ -9,9 +9,9 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
 import servicio_pb2 as pb
-from cola import declarar_cola, publicar
+from topico import publicar_topico
 from servicio_pb2_grpc import MensajeriaStub
-from transporte import COLA, PLAZO, conectar_broker, conectar_grpc
+from transporte import EXCHANGE, PLAZO, clave_envio, conectar_broker, conectar_grpc, preparar_topologia
 
 app = FastAPI(title="Chat de mensajería instantánea")
 REPLICA = os.environ["REPLICA"]
@@ -86,9 +86,10 @@ def enviar(mensaje: Mensaje):
     try:
         with conectar_broker() as conexion:
             canal = conexion.channel()
-            declarar_cola(canal, COLA)
+            preparar_topologia(canal)
             canal.confirm_delivery()
-            publicar(canal, COLA, tarea, persistente=True)
+            publicar_topico(canal, EXCHANGE, clave_envio(destino), tarea,
+                            persistente=True, obligatorio=True)
     except (pika.exceptions.AMQPError, OSError) as error:
         raise HTTPException(503, "PUBLICACION_NO_CONFIRMADA") from error
     return {"estado": "aceptado", "id_mensaje": identificador, "destino": destino, "replica": REPLICA}

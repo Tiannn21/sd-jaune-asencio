@@ -4,7 +4,7 @@ x-api: &api
   image: ev5chat-app
   build:
     context: .
-    dockerfile: evaluacion5/Dockerfile
+    dockerfile: semana-14/evaluacion5/Dockerfile
   command: ["uvicorn", "api:app", "--host", "0.0.0.0", "--port", "8000"]
   networks: [sd_net]
   healthcheck:
@@ -34,7 +34,7 @@ services:
     image: ev5chat-app
     build:
       context: .
-      dockerfile: evaluacion5/Dockerfile
+      dockerfile: semana-14/evaluacion5/Dockerfile
     command: ["python", "servidor_grpc.py"]
     environment: {DEDUP: "1"}
     healthcheck:
@@ -59,13 +59,24 @@ services:
     image: ev5chat-app
     build:
       context: .
-      dockerfile: evaluacion5/Dockerfile
+      dockerfile: semana-14/evaluacion5/Dockerfile
     command: ["python", "procesador.py"]
     environment:
       PAUSA_ACK: "${PAUSA_ACK:-0}"
     depends_on:
       rabbitmq: {condition: service_healthy}
       grpc: {condition: service_healthy}
+    networks: [sd_net]
+
+  cliente:
+    image: ev5chat-app
+    build:
+      context: .
+      dockerfile: semana-14/evaluacion5/Dockerfile
+    command: ["sleep", "infinity"]
+    environment: {API_URL: "http://nginx"}
+    depends_on:
+      nginx: {condition: service_started}
     networks: [sd_net]
 
 networks:
