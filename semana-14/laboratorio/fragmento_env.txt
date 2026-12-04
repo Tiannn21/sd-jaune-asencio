@@ -1,0 +1,5 @@
+# Semana 14. Agreguen estas lineas al final de su archivo .env
+HZ=20
+DURACION=30
+ESCENARIO=base
+FRESCURA_MS=0

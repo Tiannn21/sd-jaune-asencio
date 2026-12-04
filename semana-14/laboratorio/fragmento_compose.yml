@@ -1,0 +1,49 @@
+# ---------------------------------------------------------------------------
+# Semana 14. Copien TODO este bloque dentro de "services:" de su
+# docker-compose.yml (el de semana14, que copiaron desde semana13), debajo
+# del ultimo servicio que ya tienen. Respeten la sangria, cada servicio parte
+# con 2 espacios. Despues validen con  docker compose config -q
+# El servicio rabbitmq y el archivo Dockerfile.colas ya vienen de la semana 13.
+# ---------------------------------------------------------------------------
+
+  evento:                      # paso 2 y 3, docker compose run --rm evento CLAVE [DATOS]
+    build: {context: ., dockerfile: Dockerfile.colas}
+    entrypoint: ["python", "evento.py"]
+    volumes: ["./:/app"]
+    depends_on:
+      rabbitmq: {condition: service_healthy}
+    profiles: ["herramientas"]
+    networks: [sd_net]
+
+  suscriptor:                  # paso 2 y 3, uno por terminal con docker compose run --rm -e ... suscriptor
+    build: {context: ., dockerfile: Dockerfile.colas}
+    command: ["python", "suscriptor.py"]
+    volumes: ["./:/app"]
+    depends_on:
+      rabbitmq: {condition: service_healthy}
+    profiles: ["herramientas"]
+    networks: [sd_net]
+
+  sensor:                      # paso 4 y 5, docker compose run --rm sensor
+    build: {context: ., dockerfile: Dockerfile.colas}
+    entrypoint: ["python", "sensor.py"]
+    environment:
+      HZ: "${HZ:-20}"
+      DURACION: "${DURACION:-30}"
+    volumes: ["./:/app"]
+    depends_on:
+      rabbitmq: {condition: service_healthy}
+    profiles: ["herramientas"]
+    networks: [sd_net]
+
+  monitor:                     # paso 4 y 5, docker compose up -d monitor
+    build: {context: ., dockerfile: Dockerfile.colas}
+    command: ["python", "monitor.py"]
+    environment:
+      ESCENARIO: "${ESCENARIO:-base}"
+      FRESCURA_MS: "${FRESCURA_MS:-0}"
+    volumes: ["./:/app"]
+    depends_on:
+      rabbitmq: {condition: service_healthy}
+    restart: on-failure
+    networks: [sd_net]

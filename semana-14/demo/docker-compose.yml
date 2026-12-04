@@ -1,0 +1,72 @@
+# Semana 14, demos del jueves 26-11. Lo levanta el docente, no los estudiantes.
+#
+# Demo A, flujo UDP con jitter y buffer de reproduccion (no usa el broker)
+#   docker compose up -d --build emisor red receptor
+#   docker compose logs -f receptor
+#   JITTER_MS=30 docker compose up -d red          (provoca la falla)
+#   BUFFER_MS=150 docker compose up -d receptor    (la corrige)
+#
+# Demo B, pub/sub con topic exchange (un suscriptor por terminal)
+#   docker compose up -d rabbitmq
+#   docker compose run --rm -e NOMBRE=panel -e CLAVES="pmontt.#" suscriptor
+#   docker compose run --rm evento pmontt.jaula3.oxigeno 5.1
+
+services:
+  emisor:
+    build: .
+    container_name: sd_emisor
+    command: ["python", "emisor.py"]
+    environment:
+      HZ: "${HZ:-50}"
+    networks: [sd_net]
+
+  red:
+    build: .
+    container_name: sd_red
+    command: ["python", "red.py"]
+    environment:
+      RETARDO_MS: "${RETARDO_MS:-40}"
+      JITTER_MS: "${JITTER_MS:-0}"
+      PERDIDA: "${PERDIDA:-0}"
+    networks: [sd_net]
+
+  receptor:
+    build: .
+    container_name: sd_receptor
+    command: ["python", "receptor.py"]
+    environment:
+      BUFFER_MS: "${BUFFER_MS:-60}"
+    networks: [sd_net]
+
+  rabbitmq:
+    image: rabbitmq:4-management
+    container_name: sd_rabbitmq
+    hostname: rabbitmq
+    ports:
+      - "15672:15672"          # consola web http://localhost:15672 (guest / guest)
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [sd_net]
+
+  evento:
+    build: .
+    entrypoint: ["python", "evento.py"]
+    depends_on:
+      rabbitmq: {condition: service_healthy}
+    profiles: ["herramientas"]
+    networks: [sd_net]
+
+  suscriptor:
+    build: .
+    command: ["python", "suscriptor.py"]
+    depends_on:
+      rabbitmq: {condition: service_healthy}
+    profiles: ["herramientas"]
+    networks: [sd_net]
+
+networks:
+  sd_net:
+    name: sd_net
