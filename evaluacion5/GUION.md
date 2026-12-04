@@ -1,107 +1,274 @@
-# Evaluación 5 · Guion de la demo del chat
+# Evaluación 5: guion de presentación
 
-**Duración:** 8 minutos de demostración y 3 de preguntas. Abran PowerShell en la raíz del repositorio y mantengan la misma terminal durante el ensayo. Los comandos HTTP pasan por Nginx en el puerto 8080. Los comandos de Docker permiten observar y detener nodos.
+**Equipo:** Diego Jaune y Sebastián Asencio. **Dominio:** mensajería instantánea.
+**Duración:** 8 minutos de demostración y 3 de preguntas.
 
-## Antes de presentar
+Esta versión conserva `GUION.md` y reemplaza las funciones `Solicitar` y `Mostrar-Entrega` por comandos directos de PowerShell. Se ejecuta desde la raíz del repositorio, donde está `compose.yaml`, manteniendo la misma terminal. Los resultados indicados son esperados; deben contrastarse durante el ensayo.
+
+## Preparación antes de presentar
+
+Dejar Docker Desktop funcionando y construir antes de iniciar los ocho minutos:
 
 ```powershell
-docker compose up -d --build --wait                  # Construye y levanta los seis contenedores del chat.
-docker compose ps                                   # Comprueba nginx, api1, api2, grpc, rabbitmq y procesador.
-$base = 'http://localhost:8080'                      # Entrada pública del cliente.
-$buzon = 'demo_' + (Get-Date -Format 'HHmmssfff')    # Crea un nombre distinto para cada ensayo.
+docker compose up -d --build --wait
+docker compose ps
+$base = 'http://localhost:8080'
+$buzon = 'demo_' + (Get-Date -Format 'HHmmssfff')
 ```
 
-Pega estas funciones una vez para que los comandos en vivo quepan en la pantalla.
+Deben estar levantados `nginx`, `api1`, `api2`, `grpc`, `rabbitmq` y `procesador`. Solo Nginx publica la entrada HTTP, en el puerto 8080. Evitar otra pila que esté usando ese puerto.
+
+Registrar un destinatario nuevo, sin los 100 pendientes iniciales de Ana y Beto:
 
 ```powershell
-function Solicitar($ruta, $datos) {
-    $json = $datos | ConvertTo-Json -Compress       # Codifica los argumentos como JSON.
-    $http = Invoke-WebRequest -UseBasicParsing -Method Post -Uri "$base$ruta" -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($json))
-    Write-Host ("HTTP {0}" -f $http.StatusCode)     # Muestra 201 al registrar, 202 al encolar y 200 al leer.
-    $http.Content | ConvertFrom-Json                # Devuelve los campos de la respuesta al guion.
-}
-
-function Mostrar-Entrega {
-    for ($i = 0; $i -lt 40; $i++) {
-        $lista = Invoke-RestMethod "$base/usuarios"  # Consulta los pendientes sin consumirlos.
-        if ($lista.usuarios.$buzon -gt 0) {
-            return (Solicitar "/usuarios/$buzon/lecturas" @{cantidad=1})  # Lee y retira exactamente un texto.
-        }
-        Start-Sleep -Milliseconds 250                # Da tiempo al worker para aplicar el envío.
-    }
-    throw 'No apareció el envío en 10 s. Revisa docker compose logs --tail 10 procesador.'
-}
-
-Solicitar '/usuarios' @{usuario=$buzon}              # Registra un destinatario vacío antes de la demo.
+$json = @{usuario=$buzon} | ConvertTo-Json -Compress
+$registro = Invoke-WebRequest -UseBasicParsing -Method Post -Uri "$base/usuarios" -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($json))
+$registro.StatusCode
+$registro.Content
 ```
 
-El usuario nuevo evita confundir entregas con los 100 pendientes iniciales de Ana y Beto, heredados de la semana 11. Deja abierto el [diagrama editable](../proyecto/arquitectura_ev5.drawio).
+**Comprobar:** HTTP 201, el nombre del destinatario y cero pendientes. Las variables solo guardan direcciones, datos y respuestas; no hay funciones auxiliares.
 
-## 0:00–1:00 · Arquitectura
+Dejar abiertos el diagrama draw.io del despliegue actual, este guion y la [medición de la semana 13](../semana-13/laboratorio/observaciones_semana13.md). Ensayar los bloques por separado: las lecturas retiran mensajes y no deben repetirse si ya mostraron el texto esperado.
 
-**Diego apunta al camino de consulta.** «El cliente solo habla HTTP con Nginx. Las dos réplicas FastAPI consultan los mismos buzones mediante gRPC. Para mostrar quién tiene mensajes pendientes, necesito la respuesta ahora y pongo un plazo de dos segundos».
+**Pendiente detectado:** el original menciona `proyecto/arquitectura_ev5.drawio`, pero ese archivo no está en esta copia del repositorio. Hay un [diagrama de Ev4](../docs/informe/arquitectura.drawio) y una [topología de colas](../proyecto/topologia_colas.drawio); antes de presentar se debe disponer de un draw.io que represente los seis contenedores actuales, sus protocolos, puertos y red. No presentar un diagrama anterior como si ya correspondiera a Ev5.
 
-**Sebastián señala la cola.** «Para enviar un texto, la API valida los usuarios y publica una tarea persistente con UUID. RabbitMQ la dirige por su exchange predeterminado a la cola durable `operaciones`. El worker llama a `Enviar` por gRPC y confirma al broker cuando termina». En el diagrama se ven los puertos internos 8000, 50051 y 5672.
+## Distribución del tiempo
 
-## 1:00–3:00 · Dos recorridos desde el cliente
+| Minuto | Qué se muestra | Quién habla |
+|---|---|---|
+| 0 a 1 | Diagrama, nodos, protocolos y decisión de diseño | Sebastián |
+| 1 a 3 | Consulta síncrona y envío asíncrono desde HTTP | Diego |
+| 3 a 5 | Caída del procesador, mensaje pendiente y recuperación | Diego predice; Sebastián ejecuta y explica |
+| 5 a 7 | Caída elegida por el docente | Diego predice; Sebastián ejecuta; ambos explican |
+| 7 a 8 | Dos mejoras y medición propia | Diego y Sebastián |
+
+## 0:00 a 1:00. Arquitectura
+
+**Pantalla:** diagrama draw.io. Recorrerlo de izquierda a derecha.
+
+**Sebastián dice:**
+
+> Nuestro servicio permite registrar usuarios, enviar mensajes y leer sus buzones. El cliente entra por HTTP al puerto 8080 de Nginx. Nginx reparte las solicitudes entre dos réplicas FastAPI, que escuchan internamente en el puerto 8000. Ninguna API guarda el buzón: ambas usan el mismo servidor gRPC, en el puerto 50051. Los seis contenedores se comunican por la red sd_net.
+>
+> Para consultar los pendientes necesitamos una respuesta inmediata, por eso la API hace una llamada síncrona a gRPC con un plazo de dos segundos. Para enviar un mensaje podemos aceptar el trabajo y procesarlo después: la API lo publica en RabbitMQ por AMQP, en el puerto 5672. El procesador lo consume y llama al servidor gRPC para guardarlo en el buzón.
+
+**Señalar:** RabbitMQ tiene un volumen; los buzones y los UUID procesados están en memoria del servidor gRPC. La cola usa el exchange predeterminado y se llama `operaciones`. El topic exchange de la semana 14 es opcional en el enunciado y no está implementado en este despliegue.
+
+## 1:00 a 3:00. Recorrido completo desde el cliente
+
+### Consulta síncrona y réplicas
+
+**Diego dice:**
+
+> Primero consultamos los usuarios. Cada petición entra por Nginx y la API espera la respuesta de gRPC. El campo replica permite ver quién atendió cada consulta; los datos vienen del mismo servidor.
 
 ```powershell
-1..4 | ForEach-Object { (Invoke-RestMethod "$base/usuarios").replica }  # Identifica qué API atendió cada consulta.
-Invoke-RestMethod "$base/usuarios" | ConvertTo-Json                     # Muestra el resultado de la llamada síncrona Usuarios.
-$envio = Solicitar '/mensajes' @{origen='ana'; destino=$buzon; texto='Hola desde la Ev5'}
-$envio | Format-List                                                    # Señala estado aceptado, UUID y réplica.
-Mostrar-Entrega | ConvertTo-Json                                        # Comprueba en el buzón el texto ana:Hola desde la Ev5.
+1..4 | ForEach-Object { (Invoke-RestMethod "$base/usuarios").replica }
+Invoke-RestMethod "$base/usuarios" | ConvertTo-Json
 ```
 
-**Qué decir.** «El `POST /mensajes` responde HTTP 202 cuando el broker confirma la publicación. La prueba de que se aplicó es leer el texto desde el buzón. Tanto el worker como las dos réplicas usan el mismo servidor de dominio».
+**Señalar:** aparecen las dos réplicas cuando ambas están disponibles; no depender de cuál aparece primero. El usuario de prueba tiene cero pendientes.
 
-## 3:00–5:00 · Caída del procesador elegida por el equipo
-
-**Antes del primer comando:** «Al detener el procesador, RabbitMQ todavía podrá aceptar un envío. Esperamos un mensaje listo y cero consumidores. Al volver el procesador, esperamos leer ese mismo texto».
+### Envío asíncrono
 
 ```powershell
-docker compose stop procesador                                          # Detiene el único consumidor.
-$pendiente = Solicitar '/mensajes' @{origen='ana'; destino=$buzon; texto='Estaba en la cola'}
-$pendiente | Format-List                                                # Muestra que el sistema aceptó el envío con el worker apagado.
+$json = @{origen='ana'; destino=$buzon; texto='Hola desde la Ev5'} | ConvertTo-Json -Compress
+$respuesta = Invoke-WebRequest -UseBasicParsing -Method Post -Uri "$base/mensajes" -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($json))
+$respuesta.StatusCode
+$envio = $respuesta.Content | ConvertFrom-Json
+$envio | Format-List
+```
+
+**Diego dice:**
+
+> Recibimos HTTP 202, estado aceptado y un UUID. La API validó los usuarios y RabbitMQ confirmó la publicación. Esto todavía no demuestra que el mensaje esté en el buzón. Ahora consultamos el resultado.
+
+```powershell
+Invoke-RestMethod "$base/usuarios" | ConvertTo-Json
+```
+
+**Antes de leer:** comprobar que el destinatario tiene un pendiente. Si aún tiene cero, repetir solo esta consulta después de un momento. No reenviar el mensaje: cada POST nuevo genera otro UUID.
+
+```powershell
+Invoke-RestMethod -Method Post -Uri "$base/usuarios/$buzon/lecturas" -ContentType 'application/json; charset=utf-8' -Body '{"cantidad":1}' | ConvertTo-Json
+```
+
+**Resultado esperado:** `mensajes` contiene `ana:Hola desde la Ev5` y quedan cero pendientes.
+
+**Diego cierra:**
+
+> Aquí comprobamos la aplicación del envío. La consulta de pendientes no consume mensajes; la lectura sí retira uno. El recorrido fue HTTP, cola, procesador y gRPC; luego volvimos a consultar desde el cliente HTTP.
+
+## 3:00 a 5:00. Caída elegida: procesador
+
+**Diego predice antes de detenerlo:**
+
+> Vamos a detener el único procesador. La API y RabbitMQ seguirán disponibles, así que esperamos que un envío sea aceptado, pero quede esperando en la cola. Al recuperar el procesador esperamos leer ese mismo texto.
+
+```powershell
+docker compose stop procesador
+$json = @{origen='ana'; destino=$buzon; texto='Estaba en la cola'} | ConvertTo-Json -Compress
+$respuesta = Invoke-WebRequest -UseBasicParsing -Method Post -Uri "$base/mensajes" -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($json))
+$respuesta.StatusCode
+$pendiente = $respuesta.Content | ConvertFrom-Json
+$pendiente | Format-List
 docker compose exec -T rabbitmq rabbitmqctl -q list_queues name durable messages_ready messages_unacknowledged consumers
-docker compose start procesador                                         # Vuelve a conectar el consumidor.
-Mostrar-Entrega | ConvertTo-Json                                        # Devuelve ana:Estaba en la cola.
-docker compose logs --tail 12 procesador | Select-String $pendiente.id_mensaje  # Sigue el mismo UUID hasta el ACK.
 ```
 
-**Qué señalar en la cuarta línea.** La fila `operaciones true 1 0 0` indica una cola durable, un mensaje esperando, cero entregas pendientes de ACK y cero consumidores. Aquí el fallo ocurre **antes de la entrega**. La reentrega después de aplicar y antes del ACK se comprobó aparte, como se indica al final.
+**Resultado esperado en una cola sin trabajo anterior:** `operaciones true 1 0 0`.
 
-## 5:00–7:00 · Caída que elija el docente
+**Sebastián explica:**
 
-Pronuncien primero la predicción correspondiente. Ejecuten solo la opción elegida y recuperen el nodo antes de continuar.
+> Tenemos una cola durable, un mensaje listo, cero mensajes entregados pendientes de ACK y cero consumidores. El 202 confirmó la aceptación aunque el procesador estuviera detenido. La caída ocurrió antes de que el consumidor recibiera el mensaje.
 
-| Nodo | Predicción | Detener | Comprobar desde el cliente | Recuperar |
-|---|---|---|---|---|
-| Una réplica | Nginx sigue atendiendo las consultas mediante la réplica disponible. | `docker compose stop api1` | `1..4 \| ForEach-Object { (Invoke-RestMethod "$base/usuarios").replica }` muestra cuatro veces `api2`. | `docker compose start api1` |
-| RabbitMQ | La consulta gRPC sigue disponible. Un envío nuevo devuelve 503 porque la publicación no fue confirmada. | `docker compose stop rabbitmq` | `Invoke-RestMethod "$base/usuarios"` sigue funcionando. Después ejecuten `Solicitar '/mensajes' @{origen='ana'; destino=$buzon; texto='Sin broker'}` y señalen el error HTTP. | `docker compose up -d --wait rabbitmq`. El procesador se reconecta. |
-| Servidor gRPC | La consulta falla con 503 si detecta indisponibilidad o con 504 si vence el plazo de 2 s. Las altas, lecturas y validaciones de nuevos envíos también dependen de ese servidor. | `docker compose stop grpc` | `curl.exe -sS -i "$base/usuarios"` muestra el código HTTP. | `docker compose up -d --wait grpc`. Comprueben `Invoke-RestMethod "$base/usuarios"`. El reinicio restablece los buzones en memoria. |
-| Nginx | El cliente pierde la única entrada pública. Los servicios internos pueden seguir trabajando. | `docker compose stop nginx` | `curl.exe --max-time 3 "$base/usuarios"` muestra el fallo de conexión. | `docker compose start nginx` |
+Recuperar y comprobar:
 
-Si el docente elige el procesador, usen la secuencia del bloque anterior con otro texto. Si elige `api2`, intercambien los nombres de las réplicas. Tras reiniciar gRPC, vuelvan a registrar el destinatario con `Solicitar '/usuarios' @{usuario=$buzon}` para seguir enviándole mensajes.
+```powershell
+docker compose start procesador
+Invoke-RestMethod "$base/usuarios" | ConvertTo-Json
+```
 
-## 7:00–8:00 · Cambios desde la Ev4 y evidencia
+Si todavía hay cero pendientes en el buzón, repetir solo la consulta. Cuando aparezca uno:
 
-1. **Del diagrama de gRPC al despliegue completo.** Proyecten el draw.io y usen `docker compose ps` para relacionar los seis contenedores con los dos recorridos que acaba de hacer el cliente.
-2. **De describir la caída a seguir un envío real.** Muestren el UUID de la respuesta HTTP, la fila de la cola y el ACK del mismo UUID. Eso permite distinguir aceptación, aplicación y confirmación.
-3. **Decisión respaldada por una medición propia.** «En la semana 13 llegaron 12 de 12 envíos con ACK manual y 8 de 12 con ACK automático al caer un consumidor. Por eso confirmamos después de aplicar». [Medición del equipo](../semana-13/laboratorio/observaciones_semana13.md)
+```powershell
+Invoke-RestMethod -Method Post -Uri "$base/usuarios/$buzon/lecturas" -ContentType 'application/json; charset=utf-8' -Body '{"cantidad":1}' | ConvertTo-Json
+docker compose logs --tail 30 procesador | Select-String $pendiente.id_mensaje
+```
 
-Estas mejoras se pueden mostrar en el repositorio. Para atribuirlas a comentarios específicos del docente, compárenlas con la devolución que recibieron.
+**Señalar:** `ana:Estaba en la cola` y las líneas `Aplicado` y `ACK` del UUID enviado. Si el log todavía no aparece, repetir la consulta de logs, no la lectura.
 
-## Evidencia del ensayo integrado
+**Sebastián explica:**
 
-| Prueba | Resultado observado |
+> El procesador confirma a RabbitMQ después de aplicar el envío. Si muere antes del ACK, puede haber reentrega. Conservamos el UUID para que el servidor reconozca una operación ya aplicada mientras siga vivo. La entrega admite repeticiones: no afirmamos exactamente una vez de extremo a extremo.
+
+**Evidencia breve de configuración para mensajería:** dejar estas líneas ubicadas antes de presentar. La fila de la cola prueba `durable`; el log muestra el ACK. Completar señalando:
+
+- [api.py](api.py): `confirm_delivery()` y publicación con `persistente=True`.
+- [cola.py](../semana-13/laboratorio/cola.py): `durable=True` y `delivery_mode=2` para mensajes persistentes.
+- [procesador.py](procesador.py): `auto_ack=False` y `basic_ack` después de `chat.Enviar`.
+- [compose.yaml](../compose.yaml): volumen `mensajes` del broker y `DEDUP: "1"` en gRPC.
+
+La persistencia ante reinicio del broker y la caída entre aplicación y ACK tienen evidencia previa enlazada al final. No describir esas pruebas como ejecutadas hoy si solo se mostró la caída anterior a la entrega.
+
+## 5:00 a 7:00. Caída que elija el docente
+
+Ejecutar solo la alternativa elegida. Pronunciar la predicción primero y recuperar el nodo al terminar.
+
+### Opción A: api1 o api2
+
+**Predicción:** «Al perder una API, Nginx seguirá atendiendo por la otra. Los buzones no cambian porque están en gRPC».
+
+```powershell
+docker compose stop api1
+1..4 | ForEach-Object { (Invoke-RestMethod "$base/usuarios").replica }
+docker compose start api1
+```
+
+**Esperado:** las consultas responden desde `api2`; la primera puede tardar mientras Nginx detecta la caída. Si se elige `api2`, intercambiar los nombres. Nginx puede tardar unos segundos en volver a usar la réplica recuperada.
+
+### Opción B: RabbitMQ
+
+**Predicción:** «Las consultas siguen funcionando por gRPC. Un envío nuevo falla con 503 porque la API no obtiene confirmación de publicación».
+
+```powershell
+docker compose stop rabbitmq
+Invoke-RestMethod "$base/usuarios" | ConvertTo-Json
+$json = @{origen='ana'; destino=$buzon; texto='Sin broker'} | ConvertTo-Json -Compress
+try {
+    Invoke-WebRequest -UseBasicParsing -Method Post -Uri "$base/mensajes" -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($json))
+} catch {
+    if ($null -ne $_.Exception.Response) { [int]$_.Exception.Response.StatusCode }
+    $_.ErrorDetails.Message
+}
+docker compose up -d --wait rabbitmq
+docker compose logs --tail 10 procesador
+```
+
+**Explicar:** consulta disponible, envío rechazado con `PUBLICACION_NO_CONFIRMADA`; el worker intenta reconectarse. Una publicación no confirmada no autoriza a afirmar entrega. La cola durable, los mensajes persistentes y el volumen protegen el trabajo pendiente ante un reinicio del broker; no protegen los buzones en memoria de gRPC.
+
+### Opción C: servidor gRPC
+
+**Predicción:** «Las consultas fallarán con 503 por indisponibilidad o 504 al vencer el plazo de dos segundos. También dependen de gRPC el registro, la lectura y la validación de usuarios antes de publicar un envío. Al reiniciarlo se pierden los buzones y los UUID guardados en memoria».
+
+```powershell
+docker compose stop grpc
+curl.exe --max-time 5 -sS -i "$base/usuarios"
+docker compose up -d --wait grpc
+Invoke-RestMethod "$base/usuarios" | ConvertTo-Json
+```
+
+**Señalar:** el usuario de prueba desapareció y vuelven los usuarios iniciales. Registrar nuevamente el destinatario para continuar:
+
+```powershell
+$json = @{usuario=$buzon} | ConvertTo-Json -Compress
+Invoke-RestMethod -Method Post -Uri "$base/usuarios" -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($json))
+```
+
+**Explicación:** «El deadline limita la espera, pero no conserva estado. Este servidor sigue siendo un punto único de falla. Para proteger mensajes ya aplicados necesitamos persistir los buzones y la deduplicación de manera atómica».
+
+### Opción D: Nginx
+
+**Predicción:** «El cliente perderá su única entrada pública. Las piezas internas pueden seguir activas, pero el cliente no podrá consultarlas por el puerto 8080».
+
+```powershell
+docker compose stop nginx
+curl.exe --max-time 3 -sS -i "$base/usuarios"
+docker compose start nginx
+Invoke-RestMethod "$base/usuarios" | ConvertTo-Json
+```
+
+**Esperado:** fallo de conexión mientras Nginx está detenido y respuesta después de recuperarlo. Si todavía no escucha, repetir la consulta. Tener dos API no elimina este punto único de falla.
+
+### Opción E: procesador
+
+Repetir la sección anterior cambiando el texto por `Segunda prueba del procesador`. Usar el nuevo `$pendiente.id_mensaje` para comprobar sus logs. No confundir el resultado con el envío anterior.
+
+## 7:00 a 8:00. Mejoras y evidencia
+
+**Diego, mostrando el informe de Ev4 y el diagrama actual:**
+
+> En la evaluación 4 documentamos un cliente y un servidor gRPC. Ahora integramos la entrada Nginx, dos API, gRPC, RabbitMQ y el procesador. El diagrama actual representa esos seis contenedores y distingue la consulta síncrona del envío asíncrono.
+
+**Sebastián, mostrando el UUID y la medición:**
+
+> También ampliamos la evidencia: seguimos un envío desde el 202 hasta su texto en el buzón y su ACK. En nuestra prueba de la semana 13 se completaron 12 de 12 envíos con ACK manual y 8 de 12 con ACK automático al caer un consumidor. Esa observación respalda confirmar después de aplicar la operación. Seguimos teniendo una limitación: los buzones y la deduplicación se pierden si reinicia gRPC.
+
+**Preparación necesaria para D5:** la rúbrica pide dos correcciones de la retroalimentación, además de la medición propia. Las dos mejoras anteriores son verificables, pero no se encontró en los archivos revisados una devolución del docente que permita atribuirlas a sus comentarios. Antes de presentar, contrastarlas con la devolución real y explicar «nos indicaron X; lo corregimos en Y». No inventar comentarios ni dar por cumplido ese requisito solo por mencionar mejoras.
+
+## Preguntas probables: respuestas para ambos
+
+| Pregunta | Respuesta breve |
 |---|---|
-| Consulta y envío normales | Cuatro consultas alternaron entre api1 y api2. Un envío recibió 202 y se leyó el texto original. Un destinatario inexistente recibió 404. |
-| Procesador detenido y reinicio del broker | La cola mostró un mensaje listo y cero consumidores antes y después del reinicio de RabbitMQ. Al iniciar el procesador, apareció el texto en el buzón. |
-| Una API detenida | Las cuatro consultas siguientes devolvieron 200 desde api2. |
-| Caída entre aplicación y ACK | Con `PAUSA_ACK=25` en el worker, RabbitMQ mostró una entrega sin confirmar. Se ejecutó `docker compose kill procesador` y se recreó con la pausa normal de cero. El servidor reconoció el UUID repetido, el worker confirmó la reentrega y el buzón contenía una copia. |
-| gRPC sin responder | El cliente recibió HTTP 504 en aproximadamente 2,02 s. Tras reiniciar gRPC se observaron de nuevo solo los usuarios iniciales. |
+| ¿Por qué gRPC para consultar? | Necesitamos el estado actual para responder al cliente; usamos contrato tipado y deadline de 2 s. |
+| ¿Por qué una cola para enviar? | Permite aceptar trabajo mientras el procesador no está disponible, siempre que la API pueda validar por gRPC y publicar en RabbitMQ. |
+| ¿Qué significa 202? | RabbitMQ confirmó la publicación; no garantiza que el envío ya esté aplicado. |
+| ¿Confirmación de publicación y ACK son lo mismo? | No. RabbitMQ confirma a la API la publicación; el procesador confirma a RabbitMQ después de aplicar. |
+| ¿Qué pasa con un duplicado? | La reentrega conserva el UUID y gRPC reconoce solicitudes ya procesadas mientras conserve su tabla en memoria. |
+| ¿Repetir un POST es seguro? | La API crea un UUID nuevo en cada envío. La deduplicación de reentregas no evita dos mensajes creados por dos POST separados. |
+| ¿Qué sobrevive a un reinicio? | El trabajo pendiente del broker usa cola durable, mensajes persistentes y volumen. Los buzones y UUID de gRPC no sobreviven a su reinicio. |
+| ¿Dos API duplican los buzones? | No; ambas consultan el mismo servidor de dominio. |
+| ¿La prueba de hoy demuestra la reentrega antes del ACK? | La caída principal ocurre antes de consumir. La ventana después de aplicar y antes del ACK tiene evidencia de un ensayo separado. |
+| ¿Qué falta para tolerar la caída de gRPC? | Persistir estado y deduplicación juntos; para disponibilidad, también diseñar replicación y recuperación del servidor. |
 
-**Para las preguntas:** la confirmación de publicación la envía RabbitMQ a la API. El ACK de consumo lo envía el worker a RabbitMQ. La cola admite reentrega (*at-least-once*) y el UUID permite deduplicar mientras viva el servidor gRPC. Los mensajes pendientes están en el volumen del broker. Los buzones ya aplicados y la tabla de UUID están en memoria y se pierden si reinicia gRPC.
+## Fuentes del guion y comprobación antes del ensayo
 
-Al terminar la sesión, `docker compose down` retira los contenedores y conserva el volumen de RabbitMQ.
+- Enunciado y rúbrica: `Evaluacion_05_Enunciado_Rubrica.pdf`, facilitado por el equipo. Se usa como criterio de preparación; no implica haber ejecutado la demo ni autoriza publicaciones o commits.
+- [Evaluación 3](../semana-07/laboratorio/guion_demo.md): reparto de roles, predicción antes de la caída y explicación desde el cliente.
+- [Informe de evaluación 4](../docs/informe/informe.md): elección de gRPC, contrato, reintentos y limitaciones del estado en memoria.
+- [Demo de semana 12](../semana-12/demo/GUION.md): recuperación de nodos y observación de estado perdido.
+- [Demo de semana 13](../semana-13/demo/README.md) y [medición del equipo](../semana-13/laboratorio/observaciones_semana13.md): persistencia, ACK y reentrega. El laboratorio S13 usaba Pyro5; Ev5 aplica esas decisiones usando gRPC.
+- [Demo de semana 14](../semana-14/demo/LEEME.md): diferencia entre suscriptor durable y temporal; el topic exchange no se presenta como parte de Ev5.
+- [Guion original y evidencia del ensayo integrado](GUION.md#evidencia-del-ensayo-integrado): resultados históricos de Ev5, incluida la caída entre aplicación y ACK.
+
+**Para ensayar:** verificar que cada envío aparece una sola vez, que se recupera cada nodo y que ambos pueden explicar 202, ACK y pérdida de memoria. Si un mensaje no aparece, consultar `docker compose ps` y `docker compose logs --tail 20 procesador`; no ocultar el fallo reenviándolo. Las salidas históricas sirven de respaldo, pero no reemplazan la demostración en vivo requerida por la rúbrica.
+
+**Límite respecto de D4:** la rúbrica valora no perder mensajes confirmados. El despliegue actual pierde mensajes ya aplicados cuando reinicia gRPC. Este guion lo declara; cambiar la narración no resuelve esa limitación técnica ni garantiza el máximo puntaje.
+
+Al terminar, fuera del tiempo de presentación:
+
+```powershell
+docker compose down
+```
+
+Esto conserva el volumen de RabbitMQ. No añadir `-v` si se quiere conservar el trabajo pendiente del broker.
