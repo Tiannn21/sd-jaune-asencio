@@ -73,3 +73,9 @@ pendientes ni sin confirmar. Se ejecutó la limpieza del laboratorio con
 `docker compose --profile medicion down -v`, retirando los contenedores y el
 volumen de pruebas creados en esta ejecución. CSV, SVG y evidencias permanecen
 en el repositorio. Publicación mediante commit/push pendiente.
+
+## Entrada 3, semana 14 (03-12-2026)
+
+Para la presentación de la Ev5, distinguiremos dos fallas que afectan al chat de forma diferente. En la Ev4, reiniciar el servidor borró los buzones en memoria. En el laboratorio de esta semana, desconectar al consumidor dejó tres envíos listos en la cola de auditoría y se recuperaron los tres al reconectarlo. Delimitaremos la conclusión de la demo a la caída del suscriptor. La persistencia del buzón tras reiniciar el servidor sigue pendiente.
+
+Al presentar la comparación de la Ev4, identificaremos la operación medida (`usuarios`, 200 consultas) y los tamaños de respuesta como bytes de serialización. La corrección propuesta sale del informe del equipo. [Informe de la Ev4](../docs/informe/informe.md) · [Prueba de desconexión de la semana 14](../semana-14/laboratorio/observaciones.md)

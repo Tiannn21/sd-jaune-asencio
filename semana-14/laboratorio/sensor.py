@@ -15,14 +15,12 @@ Uso
 Variables de entorno
     HZ            lecturas por segundo (por defecto 20)
     DURACION      segundos de transmision (por defecto 30)
-    CLAVE         clave de ruteo (por defecto pmontt.jaula1.oxigeno)
+    CLAVE         clave de ruteo (por defecto chat.escribiendo.ana)
     EXCHANGE      exchange del flujo (por defecto telemetria)
     PERSISTENTE   0 por defecto. Una lectura vieja no le sirve a nadie, por eso
                   el flujo viaja como mensajes transientes
 """
-import math
 import os
-import random
 import time
 
 from cola import conectar, env_bool, log
@@ -30,14 +28,14 @@ from topico import declarar_exchange, publicar_topico
 
 HZ = float(os.environ.get("HZ", "20"))
 DURACION = float(os.environ.get("DURACION", "30"))
-CLAVE = os.environ.get("CLAVE", "pmontt.jaula1.oxigeno")
+CLAVE = os.environ.get("CLAVE", "chat.escribiendo.ana")
 EXCHANGE = os.environ.get("EXCHANGE", "telemetria")
 PERSISTENTE = env_bool("PERSISTENTE", "0")
 
 
 def lectura(i):
-    """Oxigeno disuelto simulado en mg/L, una onda lenta mas ruido."""
-    return round(8.0 + 1.2 * math.sin(i / (HZ * 10)) + random.uniform(-0.1, 0.1), 2)
+    """Indicador simulado de Ana: alterna entre escribiendo e inactiva cada 2 s."""
+    return int(i / HZ / 2) % 2 == 0
 
 
 def main():

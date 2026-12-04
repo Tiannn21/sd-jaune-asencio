@@ -1,72 +1,70 @@
-# Semana 14, observaciones del laboratorio (Guía N°6)
+# Semana 14 · Observaciones del laboratorio
 
-Equipo ____________________  Dominio ____________________  Fecha 27-11-2026
+**Equipo SD-Jaune-Asencio** · Diego Jaune y Sebastián Asencio
 
-Integrantes ______________________________________________________________
+**Dominio** · Mensajería instantánea
 
-## Paso 2. Filtrado por tópico con el dominio propio
+**Ejecución** · 3 de diciembre de 2026 (hora de Chile). El CSV usa la hora UTC del contenedor.
 
-Claves de ruteo de nuestro dominio, con la forma `<dominio>.<operacion>.<objeto>`
+## Paso 1. Preparación
 
-| Suscriptor | Claves de enlace (CLAVES) | Cola (temporal o durable) |
+Docker Compose validó la configuración y RabbitMQ alcanzó el estado `healthy`. El laboratorio reutiliza el servicio RabbitMQ de la semana 13. Los eventos representan operaciones del protocolo del chat. En la clave `chat.<operacion>.<buzón>`, el último segmento identifica el buzón que recibe el envío o del que se lee un mensaje.
+
+## Paso 2. Filtrado por tópico
+
+| Suscriptor | Clave de enlace | Cola |
 |---|---|---|
-| auditoria | `#` | durable, `auditoria` |
-| _______________ | | temporal |
-| _______________ | | temporal |
+| `auditoria` | `#` | Durable, llamada `auditoria` |
+| `envios` | `chat.enviar.*` | Temporal |
+| `buzon-ana` | `chat.*.ana` | Temporal |
 
-Antes de publicar, anoten qué suscriptor creen que recibe cada evento (sí o no). Después anoten lo que vieron.
+Antes de conectar los suscriptores, publicamos `chat.enviar.ana`. El publicador informó `0 entregado(s)` y `1 descartado(s)`. El exchange existía, pero aún no tenía una cola enlazada para esa clave.
 
-| Clave publicada | auditoria (predicción / visto) | ________ (predicción / visto) | ________ (predicción / visto) |
+Con los tres suscriptores activos, publicamos un evento por fila. Cada celda indica **predicción / recepción observada**.
+
+| Clave publicada | Auditoría | Envíos | Buzón de Ana |
 |---|---|---|---|
-| | | | |
-| | | | |
-| | | | |
-| | | | |
+| `chat.enviar.ana` | Sí / Sí | Sí / Sí | Sí / Sí |
+| `chat.enviar.beto` | Sí / Sí | Sí / Sí | No / No |
+| `chat.leer.ana` | Sí / Sí | No / No | Sí / Sí |
+| `chat.leer.beto` | Sí / Sí | No / No | No / No |
 
-Evento publicado cuando nadie estaba suscrito. ¿Qué mostró `evento.py` y por qué?
+[Captura del exchange `eventos` con los tres enlaces](evidencia_exchange.png)
 
->
+## Paso 3. Suscriptores desconectados
 
-## Paso 3. Falla provocada, suscriptores apagados
-
-Publicamos ____ eventos con los dos suscriptores detenidos.
+Detuvimos `auditoria` y `envios` y publicamos tres eventos `chat.enviar.ana`. Antes de reconectar, RabbitMQ mostraba **3 mensajes listos y 0 consumidores** en `auditoria`. La cola temporal de `envios` había desaparecido. `buzon-ana` permaneció conectado y recibió los tres en vivo.
 
 | Suscriptor | Tipo de cola | Eventos recibidos al volver |
-|---|---|---|
-| auditoria | durable | |
-| ________ | temporal | |
+|---|---|---:|
+| `auditoria` | Durable | 3 de 3 (IDs 1, 2 y 3) |
+| `envios` | Temporal | 0 de 3 |
 
-Expliquen la diferencia usando las palabras transiente y persistente (Tanenbaum, cap. 4).
+La comunicación **persistente** permitió que el broker guardara los envíos para auditoría mientras estaba desconectada. En la suscripción **transiente**, RabbitMQ eliminó la cola exclusiva al cerrarse la conexión. Al volver, `envios` obtuvo una cola nueva.
 
->
+## Paso 4. Flujo continuo
 
-## Paso 4. Flujo continuo, línea base
+El sensor publicó el indicador simulado «Ana está escribiendo» con la clave `chat.escribiendo.ana` en el exchange `telemetria`. En cada corrida envió 600 actualizaciones en 30 segundos (20 Hz). El monitor midió la latencia desde la publicación hasta la recepción, estimó el jitter según RFC 3550 y contó las secuencias faltantes.
 
 | Escenario | Recibidas | Perdidas | Latencia media (ms) | Latencia p95 (ms) | Jitter final (ms) |
-|---|---|---|---|---|---|
-| base | | | | | |
+|---|---:|---:|---:|---:|---:|
+| base | 600 | 0 | 1,0 | 1,4 | 0,1 |
 
-## Paso 5. Falla provocada en el flujo, monitor pausado 5 segundos
+## Paso 5. Monitor pausado durante cinco segundos
 
-| Escenario | FRESCURA_MS | Recibidas | Perdidas | Latencia media (ms) | Latencia p95 (ms) | Latencia máx (ms) | Jitter máx (ms) |
-|---|---|---|---|---|---|---|---|
-| pausa | 0 | | | | | | |
-| pausa_frescura | 500 | | | | | | |
+En ambas corridas congelamos el monitor a los 10 segundos. El sensor siguió transmitiendo durante la pausa.
 
-¿Por qué la latencia máxima casi no cambia entre los dos escenarios, aunque la media y el p95 bajan mucho?
+| Escenario | Frescura (ms) | Recibidas | Perdidas | Latencia media (ms) | Latencia p95 (ms) | Latencia máx. (ms) | Jitter máx. (ms) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| pausa | 0 | 600 | 0 | 455,5 | 3739,6 | 5182,5 | 324,0 |
+| pausa_frescura | 500 | 507 | 93 | 15,9 | 1,4 | 5164,8 | 596,3 |
 
->
+Sin caducidad, el monitor procesó las actualizaciones acumuladas al reanudarse. Con una caducidad de 500 ms, el broker descartó las que llevaban demasiado tiempo en cola. Eso redujo la media y el p95. El máximo siguió cerca de cinco segundos porque, con `prefetch_count=1`, una actualización podía estar ya entregada y pendiente de confirmación al congelarse el monitor. El límite de frescura solo se aplica mientras el mensaje espera en la cola.
+
+[Mediciones originales de las tres corridas](mediciones/flujo.csv)
 
 ## Preguntas de cierre
 
-1. En nuestro dominio, ¿qué datos se comportan como mensajes (cada uno importa) y cuáles como flujo (solo importa el más reciente)? Den un ejemplo de cada uno.
-
->
-
-2. Si mañana se agrega un nuevo consumidor de nuestros eventos, ¿qué hay que cambiar en el publicador? Justifiquen con el desacoplamiento de pub/sub.
-
->
-
-3. ¿Qué parte de este laboratorio van a usar en la presentación del 4 de diciembre?
-
->
+1. **¿Qué datos son mensajes y cuáles forman un flujo?** Cada texto que Beto envía al buzón de Ana debe conservarse hasta su lectura. En cambio, el indicador «Ana está escribiendo» se reemplaza con cada actualización. Mostrar un estado antiguo puede hacer creer que Ana sigue escribiendo después de que terminó.
+2. **¿Qué cambia en el publicador al agregar un consumidor?** Puede seguir publicando en `eventos` con las mismas claves. El nuevo consumidor declara su cola y la enlaza con el patrón que le interesa. RabbitMQ entrega una copia a cada cola que coincide.
+3. **¿Qué mostrar en la presentación?** Desconectar auditoría y el suscriptor de envíos, publicar tres eventos dirigidos a Ana y reconectar ambos. El recuento de tres frente a cero muestra por qué el historial del chat necesita una cola durable.
